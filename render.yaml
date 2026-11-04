@@ -6,3 +6,7 @@ services:
     buildCommand: cd server && npm install --omit=dev
     startCommand: node server/server.js
     healthCheckPath: /health
+    envVars:
+      # chiave GitHub (permesso "gist") per salvare la classifica in modo permanente
+      - key: GITHUB_TOKEN
+        sync: false

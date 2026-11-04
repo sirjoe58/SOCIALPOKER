@@ -18,6 +18,76 @@
   if (ios && !standalone && !packaged) $('iosTip').hidden = false;
 
   $('name').value = store.get('pta_name', '');
+
+  // ---------- avatar e giocatori memorizzati ----------
+  const AVATARS = 120;
+  const avSrc = n => `avatars/${String(n || 1).padStart(3, '0')}.svg`;
+  let myAvatar = +store.get('pta_avatar', 0);
+  if (!(myAvatar >= 1 && myAvatar <= AVATARS)) { myAvatar = 1 + Math.floor(Math.random() * AVATARS); store.set('pta_avatar', myAvatar); }
+  const avImg = (n, cls) => { const i = document.createElement('img'); i.className = 'av ' + (cls || ''); i.src = avSrc(n); i.alt = ''; i.loading = 'lazy'; return i; };
+  function setAvatar(n, notify) {
+    myAvatar = n; store.set('pta_avatar', n); $('avatarImg').src = avSrc(n);
+    const name = $('name').value.trim();
+    if (name) rememberPlayer(name, n);
+    if (notify && socket && S) socket.emit('avatar', n);
+  }
+  let saved = [];
+  try { saved = JSON.parse(store.get('pta_players', '[]')) || []; } catch { saved = []; }
+  let serverPlayers = [];
+  function rememberPlayer(name, avatar) {
+    saved = [{ name, avatar }, ...saved.filter(p => p.name.toLowerCase() !== name.toLowerCase())].slice(0, 30);
+    store.set('pta_players', JSON.stringify(saved)); renderKnown();
+  }
+  function renderKnown() {
+    const seen = new Set(), list = [];
+    [...saved, ...serverPlayers].forEach(p => { const k = p.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(p); } });
+    const box = $('known'); box.innerHTML = '';
+    $('knownWrap').hidden = !list.length;
+    const cur = $('name').value.trim().toLowerCase();
+    list.forEach(p => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'chip-player' + (p.name.toLowerCase() === cur ? ' on' : '');
+      b.append(avImg(p.avatar), document.createTextNode(p.name));
+      b.onclick = () => { $('name').value = p.name; store.set('pta_name', p.name); setAvatar(p.avatar || myAvatar); renderKnown(); homeErr(); };
+      box.appendChild(b);
+    });
+  }
+  async function loadPlayers() {
+    try { serverPlayers = await (await fetch(serverUrl() + '/api/giocatori')).json(); } catch { serverPlayers = []; }
+    renderKnown();
+  }
+  $('name').addEventListener('input', renderKnown);
+  $('avatarImg').src = avSrc(myAvatar);
+  const grid = $('avatarGrid');
+  for (let n = 1; n <= AVATARS; n++) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'av-opt'; b.dataset.n = n;
+    b.setAttribute('aria-label', 'Avatar ' + n);
+    b.appendChild(avImg(n));
+    b.onclick = () => { setAvatar(n, true); closeSheets(); toast('Avatar aggiornato'); };
+    grid.appendChild(b);
+  }
+  function openAvatars() {
+    grid.querySelectorAll('.av-opt').forEach(b => b.classList.toggle('on', +b.dataset.n === myAvatar));
+    openSheet('avatarSheet');
+    const on = grid.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+  }
+  $('avatarBtn').addEventListener('click', openAvatars);
+  $('menuAvatar').addEventListener('click', openAvatars);
+  renderKnown();
+
+  // ---------- classifica in diretta ----------
+  let live = [];
+  function renderLive() {
+    [$('liveBoard'), $('globalBoard')].forEach(ol => {
+      ol.innerHTML = '';
+      if (!live.length) { ol.innerHTML = '<li class="empty"><span class="hint">Ancora nessuna mano giocata.</span></li>'; return; }
+      live.forEach(r => ol.appendChild(boardRow(r.name, r.saldo, `${fmt(r.mani)} mani · ${fmt(r.vinte)} vinte` + (r.serate ? ` · ${r.serate} ${r.serate > 1 ? 'serate' : 'serata'}` : ''), r.avatar)));
+    });
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    ['tableBoard', 'liveBoard'].forEach(id => $(id).hidden = id !== t.dataset.tab);
+  }));
   const qs = new URLSearchParams(location.search);
   if (qs.get('t')) $('code').value = qs.get('t').toUpperCase();
 
@@ -39,6 +109,8 @@
     socket.on('state', st => { S = st; clockOffset = st.now - Date.now(); render(); });
     socket.on('chat', m => addChat(m, true));
     socket.on('chatHistory', list => { $('chatList').innerHTML = ''; list.forEach(m => addChat(m, false)); });
+    socket.on('classifica', list => { live = list || []; renderLive(); });
+    loadPlayers();
   }
 
   // ---------- home ----------
@@ -47,12 +119,13 @@
 
   function join(code, silent) {
     const name = myName();
-    socket.emit('join', { code, name, token }, res => {
+    socket.emit('join', { code, name, token, avatar: myAvatar }, res => {
       if (!res.ok) {
         if (silent) { roomCode = ''; store.del('pta_room'); showHome(); }
         else homeErr(res.error);
         return;
       }
+      if (name) rememberPlayer(name, myAvatar);
       enterRoom(res.code);
     });
   }
@@ -67,9 +140,9 @@
     homeErr();
     if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
     socket.emit('create', {
-      name: myName(), token,
+      name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value },
-    }, res => res.ok ? enterRoom(res.code) : homeErr(res.error));
+    }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
     roomCode = code; store.set('pta_room', code);
@@ -79,16 +152,11 @@
 
   // fogli
   function openSheet(id) { closeSheets(); $(id).hidden = false; }
-  function closeSheets() { ['chat', 'menu', 'boardSheet', 'serverSheet'].forEach(i => $(i).hidden = true); }
+  function closeSheets() { ['chat', 'menu', 'boardSheet', 'serverSheet', 'avatarSheet'].forEach(i => $(i).hidden = true); }
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).hidden = true));
   $('showBoard').addEventListener('click', async () => {
-    openSheet('boardSheet');
-    const ol = $('globalBoard'); ol.innerHTML = '<li><span></span><span class="hint">Caricamento…</span></li>';
-    try {
-      const list = await (await fetch(serverUrl() + '/api/classifica')).json();
-      ol.innerHTML = list.length ? '' : '<li><span></span><span class="hint">Ancora nessuna mano giocata.</span></li>';
-      list.forEach(r => ol.appendChild(boardRow(r.name, r.saldo, `${r.mani} mani · ${r.vinte} vinte`)));
-    } catch { ol.innerHTML = '<li><span></span><span class="hint">Server non raggiungibile.</span></li>'; }
+    openSheet('boardSheet'); renderLive();
+    try { live = await (await fetch(serverUrl() + '/api/classifica')).json(); renderLive(); } catch {}
   });
   $('showServer').addEventListener('click', () => { $('serverUrl').value = serverUrl(); openSheet('serverSheet'); });
   $('serverSave').addEventListener('click', () => {
@@ -97,8 +165,9 @@
     store.set('pta_server', u); closeSheets(); toast('Indirizzo salvato'); connect();
   });
 
-  function boardRow(name, v, sub) {
+  function boardRow(name, v, sub, avatar) {
     const li = document.createElement('li');
+    li.appendChild(avImg(avatar || 1, 'sm'));
     const n = document.createElement('span'); n.textContent = name;
     if (sub) { const s = document.createElement('small'); s.textContent = sub; n.appendChild(s); }
     const val = document.createElement('span');
@@ -172,20 +241,23 @@
       if (!p) return;
       const pos = seatPos(i, 1);
       const el = document.createElement('div');
-      el.className = 'seat' + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
+      el.className = 'seat' + (S.maxSeats >= 8 ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
         + (!p.connected ? ' away' : '') + (p.sittingOut ? ' out' : '') + (winners.has(i) ? ' winner' : '');
       el.style.left = pos.x + '%'; el.style.top = pos.y + '%';
       el.dataset.seat = i;
+      const top = document.createElement('div'); top.className = 'top';
+      top.appendChild(avImg(p.avatar, 'seat-av'));
       if (i !== S.you && p.cards.length) {
         const h = document.createElement('div'); h.className = 'hand';
         p.cards.forEach(c => h.appendChild(cardEl(c)));
-        el.appendChild(h);
+        top.appendChild(h);
       }
+      if (S.dealer === i && S.handNo) { const d = document.createElement('span'); d.className = 'dbtn'; d.textContent = 'D'; top.appendChild(d); }
+      el.appendChild(top);
       const plate = document.createElement('div'); plate.className = 'plate';
       const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (i === S.you ? 'Tu' : p.name) + (p.host ? ' ★' : '');
       const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && S.phase !== 'showdown' ? 'All-in' : fmt(p.stack);
       plate.append(nm, st);
-      if (S.dealer === i && S.handNo) { const d = document.createElement('span'); d.className = 'dbtn'; d.textContent = 'D'; plate.appendChild(d); }
       if (S.toAct === i && S.deadline) { const t = document.createElement('div'); t.className = 'timer'; t.innerHTML = '<i></i>'; plate.appendChild(t); }
       el.appendChild(plate);
       if (p.shown && i !== S.you) { const s = document.createElement('div'); s.className = 'shown'; s.textContent = p.shown.name; el.appendChild(s); }
@@ -297,7 +369,7 @@
   function renderMenu() {
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
-      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''))));
+      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''), p.avatar)));
     const me = S.you >= 0 ? S.seats[S.you] : null;
     $('rebuyBtn').disabled = !me || me.stack > 0;
     $('sitBtn').textContent = me && me.sittingOut && me.stack > 0 ? 'Torna a giocare' : 'Salta le prossime mani';
@@ -317,7 +389,7 @@
   function addChat(m, live) {
     const li = document.createElement('li');
     if (m.sys) { li.className = 'sys'; li.textContent = m.text; }
-    else { const b = document.createElement('b'); b.textContent = m.name; li.append(b, document.createTextNode(m.text)); }
+    else { const b = document.createElement('b'); b.textContent = m.name; li.append(avImg(m.avatar || 1, 'xs'), b, document.createTextNode(m.text)); }
     const list = $('chatList'); list.appendChild(li); list.scrollTop = list.scrollHeight;
     if (live && !m.sys) {
       bubbles.set(m.name, { text: m.text, until: Date.now() + 4500 });
@@ -328,7 +400,7 @@
   function showBubble(name, text, until) {
     if (!S || Date.now() > until) { bubbles.delete(name); return; }
     const i = S.seats.findIndex(p => p && p.name === name);
-    const seat = document.querySelector(`.seat[data-seat="${i}"] .plate`);
+    const seat = document.querySelector(`.seat[data-seat="${i}"] .top`);
     if (!seat) return;
     seat.querySelectorAll('.bubble').forEach(e => e.remove());
     const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;

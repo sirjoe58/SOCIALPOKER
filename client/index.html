@@ -27,10 +27,19 @@
       <p class="tag">Texas Hold'em con fiches finte, solo su invito.</p>
     </div>
 
-    <label class="field">
-      <span>Il tuo nome</span>
-      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Come ti vedono gli altri">
-    </label>
+    <div class="who">
+      <button id="avatarBtn" class="avatar-pick" type="button" aria-label="Scegli il tuo avatar">
+        <img id="avatarImg" alt=""><span>Cambia</span>
+      </button>
+      <label class="field">
+        <span>Il tuo nome</span>
+        <input id="name" maxlength="16" autocomplete="nickname" placeholder="Come ti vedono gli altri">
+      </label>
+    </div>
+    <div id="knownWrap" class="known-wrap" hidden>
+      <p class="known-label">Giocatori già registrati: tocca il tuo nome</p>
+      <div id="known" class="known"></div>
+    </div>
 
     <div class="home-actions">
       <form id="joinForm" class="join">
@@ -53,7 +62,7 @@
           <label class="field small"><span>Big blind</span>
             <select id="setBB"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
           <label class="field small"><span>Posti al tavolo</span>
-            <select id="setSeats"><option>2</option><option>4</option><option selected>6</option><option>9</option></select></label>
+            <select id="setSeats"><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select></label>
           <button id="createBtn" class="btn brass wide" type="button">Crea il tavolo</button>
         </div>
       </details>
@@ -128,10 +137,15 @@
 <!-- ============ MENU ============ -->
 <aside id="menu" class="sheet menu" hidden>
   <div class="sheet-head"><h2>Tavolo</h2><button class="icon-btn close" data-close="menu" aria-label="Chiudi">✕</button></div>
-  <h3>Saldo della serata</h3>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="tableBoard" role="tab">Saldo della serata</button>
+    <button class="tab" data-tab="liveBoard" role="tab">Classifica generale</button>
+  </div>
   <ol id="tableBoard" class="board-list"></ol>
+  <ol id="liveBoard" class="board-list" hidden></ol>
   <div class="menu-actions">
     <button id="menuInvite" class="btn ghost wide">Invita amici</button>
+    <button id="menuAvatar" class="btn ghost wide">Cambia avatar</button>
     <button id="rebuyBtn" class="btn ghost wide">Ricarica fiches</button>
     <button id="sitBtn" class="btn ghost wide">Salta le prossime mani</button>
     <button id="leaveBtn" class="btn danger wide">Esci dal tavolo</button>
@@ -142,6 +156,10 @@
 <aside id="boardSheet" class="sheet" hidden>
   <div class="sheet-head"><h2>Classifica generale</h2><button class="icon-btn close" data-close="boardSheet" aria-label="Chiudi">✕</button></div>
   <ol id="globalBoard" class="board-list"></ol>
+</aside>
+<aside id="avatarSheet" class="sheet avatars" hidden>
+  <div class="sheet-head"><h2>Scegli il tuo avatar</h2><button class="icon-btn close" data-close="avatarSheet" aria-label="Chiudi">✕</button></div>
+  <div id="avatarGrid" class="avatar-grid"></div>
 </aside>
 <aside id="serverSheet" class="sheet" hidden>
   <div class="sheet-head"><h2>Indirizzo server</h2><button class="icon-btn close" data-close="serverSheet" aria-label="Chiudi">✕</button></div>

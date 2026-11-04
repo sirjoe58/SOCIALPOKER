@@ -10,30 +10,46 @@ const { Table } = require('./engine');
 const PORT = process.env.PORT || 3000;
 const TURN_SECONDS = 30;
 const FAST = !!process.env.FAST_TEST;          // solo per i collaudi automatici
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const STATS_FILE = path.join(DATA_DIR, 'classifica.json');
+const MAX_SEATS = 11;
+const AVATARS = 120;
+const store = require('./store');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: '*' } });
 
 // ---------- classifica persistente ----------
-let stats = {};
-try { stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')); } catch { stats = {}; }
+let stats = {};                    // chiave: nome in minuscolo
+let statsReady = store.load().then(d => { stats = Object.assign(d || {}, stats); });
 let statsDirty = false;
 setInterval(() => {
   if (!statsDirty) return;
   statsDirty = false;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFile(STATS_FILE, JSON.stringify(stats, null, 1), () => {});
-}, 5000);
+  store.save(stats);
+}, 8000);
 function leaderboard() {
-  return Object.values(stats).sort((a, b) => b.saldo - a.saldo).slice(0, 50);
+  return Object.values(stats).filter(s => s.mani > 0)
+    .sort((a, b) => b.saldo - a.saldo || b.vinte - a.vinte)
+    .map(s => ({ name: s.name, avatar: s.avatar || 1, mani: s.mani, vinte: s.vinte, saldo: s.saldo, serate: s.serate || 0 }));
 }
+function knownPlayers() {
+  return Object.values(stats).sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0)).slice(0, 60)
+    .map(s => ({ name: s.name, avatar: s.avatar || 1 }));
+}
+function touchPlayer(name, avatar) {
+  const k = name.toLowerCase();
+  const s = stats[k] || (stats[k] = { name, mani: 0, vinte: 0, saldo: 0, serate: 0 });
+  s.name = name; s.avatar = avatar;
+  if (!s.ultimo || Date.now() - s.ultimo > 6 * 3600e3) s.serate = (s.serate || 0) + 1;   // una nuova serata
+  s.ultimo = Date.now();
+  statsDirty = true;
+}
+const cleanAvatar = a => clampInt(a, 1, AVATARS, 1);
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
 app.get('/health', (_, res) => res.send('ok'));
-app.get('/api/classifica', (_, res) => res.json(leaderboard()));
+app.get('/api/classifica', async (_, res) => { await statsReady; res.json(leaderboard()); });
+app.get('/api/giocatori', async (_, res) => { await statsReady; res.json(knownPlayers()); });
 
 // ---------- tavoli ----------
 const rooms = new Map();
@@ -53,7 +69,7 @@ function createRoom(hostToken, settings) {
     code, hostToken, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
     players: new Map(),                    // token -> { seat, name, sockets:Set }
     table: new Table({
-      maxSeats: clampInt(settings.maxSeats, 2, 9, 9),
+      maxSeats: clampInt(settings.maxSeats, 2, MAX_SEATS, 9),
       bb, sb: Math.max(1, Math.floor(bb / 2)),
       startStack: clampInt(settings.stack, bb * 10, 10000000, 1000),
     }),
@@ -77,7 +93,7 @@ function stateFor(room, token) {
       else if (!p.folded) cards = ['??', '??'];
     }
     return {
-      name: p.name, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
+      name: p.name, avatar: p.avatar || 1, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
       inHand: p.inHand, sittingOut: p.sittingOut, cards,
       connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
       shown: reveal && !p.folded && p.shown ? p.shown : null,
@@ -112,10 +128,13 @@ function recordHand(room) {
     const name = (t.lastNames && t.lastNames[i]) || null;
     if (!name) return;
     const k = name.toLowerCase();
-    const s = stats[k] || (stats[k] = { name, mani: 0, vinte: 0, saldo: 0 });
+    const s = stats[k] || (stats[k] = { name, mani: 0, vinte: 0, saldo: 0, serate: 1 });
     s.name = name; s.mani++; s.saldo += d; if (d > 0) s.vinte++;
+    s.ultimo = Date.now();
+    const p = t.seats[i]; if (p && p.avatar) s.avatar = p.avatar;
   });
   statsDirty = true;
+  io.emit('classifica', leaderboard());          // classifica in diretta per tutti
 }
 
 function clearTimers(room) {
@@ -176,6 +195,7 @@ function sysMsg(room, text) {
 
 io.on('connection', socket => {
   let room = null, token = null;
+  statsReady.then(() => socket.emit('classifica', leaderboard()));
 
   function attach(r, tok) {
     room = r; token = tok;
@@ -192,7 +212,9 @@ io.on('connection', socket => {
     if (!tok) return ack({ ok: false, error: 'Token mancante' });
     const r = createRoom(tok, msg.settings || {});
     const name = cleanName(msg.name);
-    const seat = r.table.addPlayer({ name, token: tok });
+    const avatar = cleanAvatar(msg.avatar);
+    const seat = r.table.addPlayer({ name, token: tok, avatar });
+    touchPlayer(name, avatar);
     r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
     attach(r, tok);
     sysMsg(r, `${name} ha creato il tavolo`);
@@ -207,6 +229,7 @@ io.on('connection', socket => {
     const tok = String(msg.token || '').slice(0, 64);
     let pl = r.players.get(tok);
     if (pl && r.table.seats[pl.seat] && r.table.seats[pl.seat].token === tok) {
+      if (msg.avatar) r.table.seats[pl.seat].avatar = cleanAvatar(msg.avatar);
       attach(r, tok);                                    // riconnessione
       ack({ ok: true, code: r.code });
       return tick(r);
@@ -214,9 +237,11 @@ io.on('connection', socket => {
     const name = cleanName(msg.name);
     if (r.table.seats.some(p => p && p.name.toLowerCase() === name.toLowerCase()))
       return ack({ ok: false, error: 'Nome già usato a questo tavolo.' });
-    const seat = r.table.addPlayer({ name, token: tok, sittingOut: r.table.inProgress() });
+    const avatar = cleanAvatar(msg.avatar);
+    const seat = r.table.addPlayer({ name, token: tok, avatar, sittingOut: r.table.inProgress() });
     if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
     r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
+    touchPlayer(name, avatar);
     attach(r, tok);
     sysMsg(r, `${name} si è seduto al tavolo`);
     ack({ ok: true, code: r.code });
@@ -270,12 +295,22 @@ io.on('connection', socket => {
     if (!v && room.started && room.table.phase === 'waiting') startNext(room);
   });
 
+  socket.on('avatar', a => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    const p = pl && room.table.seats[pl.seat];
+    if (!p) return;
+    p.avatar = cleanAvatar(a); touchPlayer(p.name, p.avatar);
+    broadcast(room);
+  });
+
   socket.on('chat', text => {
     if (!room) return;
     const pl = room.players.get(token);
     text = String(text || '').trim().slice(0, 200);
     if (!pl || !text) return;
-    const m = { name: pl.name, text, time: Date.now() };
+    const p = room.table.seats[pl.seat];
+    const m = { name: pl.name, avatar: p ? p.avatar : 1, text, time: Date.now() };
     room.chat.push(m); if (room.chat.length > 100) room.chat.shift();
     io.to(room.code).emit('chat', m);
   });
@@ -315,4 +350,5 @@ setInterval(() => {
   }
 }, 600e3);
 
-server.listen(PORT, () => console.log(`Server Texas Hold'em in ascolto sulla porta ${PORT}`));
+statsReady.then(() => server.listen(PORT, () =>
+  console.log(`Server Texas Hold'em in ascolto sulla porta ${PORT} (classifica salvata su ${store.mode()})`)));

@@ -3,6 +3,12 @@
 Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **con fiches finte**.
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
+- da **2 a 11 giocatori** per tavolo;
+- **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
+- i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
+- **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
+- chat con frasi rapide ed emoji.
+
 ## Guide in PDF
 
 Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono le guide da stampare o mandare:
@@ -13,7 +19,7 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 
 ## Come si gioca
 
-1. Scrivi il tuo nome e tocca **Crea un nuovo tavolo**. Scegli fiches iniziali, big blind e numero di posti (da 2 a 9).
+1. Tocca il tuo nome tra i giocatori registrati (o scrivilo e scegli l'avatar), poi **Crea un nuovo tavolo**. Scegli fiches iniziali, big blind e numero di posti (da 2 a 11).
 2. Tocca **Invita amici**: parte un messaggio con il codice del tavolo (6 caratteri) da mandare su WhatsApp.
 3. Gli amici aprono l'app, scrivono il nome e il codice e toccano **Entra**.
 4. Quando ci sono almeno due giocatori, l'organizzatore (segnato con ★) tocca **Inizia la partita**.
@@ -51,8 +57,10 @@ Il server deve essere raggiungibile da tutti. Il modo più semplice è Render.co
 Da sapere sul piano gratuito di Render:
 
 - Dopo 15 minuti senza nessuno collegato il server si addormenta. Il primo che apre l'app lo risveglia in circa un minuto; poi va normalmente.
-- Quando il server si addormenta o si riavvia, la **classifica generale si azzera** e i tavoli aperti si chiudono.
-  Il saldo della serata resta valido finché giocate.
+- Quando il server si addormenta o si riavvia, i tavoli aperti si chiudono.
+- Per avere la **classifica permanente** inserisci su Render la variabile `GITHUB_TOKEN` con un token GitHub (classic) che ha solo il permesso **gist**:
+  il server salva classifica, nomi e avatar in un Gist privato «SOCIALPOKER classifica». Senza token la classifica si azzera quando il server dorme.
+  I passaggi dettagliati sono in `docs/Guida-Avvio-Server.pdf`.
 
 ## 2. Collegare le app al server
 

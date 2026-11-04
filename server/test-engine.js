@@ -34,8 +34,9 @@ function bot(t) {
 
 let hands = 0, showdowns = 0, splits = 0, sidepots = 0;
 for (let game = 0; game < 300; game++) {
-  const n = 2 + (game % 8);
-  const t = new Table({ sb: 5, bb: 10, startStack: 200 + Math.floor(Math.random() * 800) });
+  const n = 2 + (game % 10);
+  const t0 = n > 9;
+  const t = new Table({ maxSeats: 11, sb: 5, bb: 10, startStack: 200 + Math.floor(Math.random() * 800) });
   for (let i = 0; i < n; i++) t.addPlayer({ name: 'G' + i });
   let invested = t.seats.reduce((s, p) => s + (p ? p.stack : 0), 0);
   for (let h = 0; h < 60; h++) {
