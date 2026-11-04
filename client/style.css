@@ -118,7 +118,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .room { flex: 1; position: relative; display: grid; place-items: center; min-height: 0; }
 .table {
   position: relative; border-radius: 50% / 30%;          /* telefono in verticale: pista, ampia sopra e sotto */
-  width: min(82vw, 150vh * 0.62); height: min(60vh, 120vw, calc(100% - 118px));
+  width: min(82vw, 150vh * 0.62); height: min(66vh, 132vw, calc(100% - 96px));
   /* sponda imbottita */
   background:
     radial-gradient(ellipse 100% 100% at 50% 20%, #3b3633 0%, #1d1a18 45%, #0b0a09 100%);
@@ -127,7 +127,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
     inset 0 3px 2px rgba(255,255,255,.18), inset 0 -10px 20px rgba(0,0,0,.7);
 }
 @media (orientation: landscape) {
-  .table { width: min(76vw, 170vh); height: min(58vh, 40vw, calc(100% - 118px)); border-radius: 30% / 50%; }
+  .table { width: min(76vw, 170vh); height: min(74vh, 50vw, calc(100% - 92px)); border-radius: 30% / 50%; }
   .felt, .felt::after { border-radius: 30% / 50% !important; }
 }
 .felt {
@@ -432,6 +432,6 @@ input.full { margin: 6px 0 12px; }
 .actions.pre-mode { grid-template-columns: 1fr 1fr; }
 .actions.pre-mode .wait { grid-column: 1 / -1; min-height: 0; }
 @media (orientation: landscape) {
-  .felt-print { top: 64%; }
-  .board-wrap { transform: translateY(-16%); }
+  .felt-print { top: 61%; }
+  .board-wrap { transform: translateY(-12%); }
 }
