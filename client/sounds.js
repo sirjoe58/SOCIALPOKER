@@ -113,6 +113,12 @@ window.Sfx = (() => {
     // nuovo giocatore al tavolo: "toot-toot"
     join() { tone({ type: 'square', f0: 660, dur: 0.08, vol: 0.06 }); tone({ type: 'square', f0: 880, t: 0.1, dur: 0.12, vol: 0.06 }); },
     click() { tone({ type: 'triangle', f0: 900, dur: 0.03, vol: 0.08 }); },
+    // i bui salgono: squillo di trombetta
+    level() {
+      tone({ type: 'sawtooth', f0: 392, dur: 0.14, vol: 0.07 });
+      tone({ type: 'sawtooth', f0: 523.3, t: 0.15, dur: 0.14, vol: 0.07 });
+      tone({ type: 'sawtooth', f0: 659.3, t: 0.3, dur: 0.4, vol: 0.08, vib: 10, vibRate: 7 });
+    },
   };
 
   return {

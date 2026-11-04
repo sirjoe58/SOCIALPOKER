@@ -3,7 +3,9 @@
 Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **con fiches finte**.
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
-- da **2 a 11 giocatori** per tavolo;
+- da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
+- **bui crescenti** (ogni 10/15/20/30 minuti) con **iscrizioni tardive** e ricariche aperte fino a un livello scelto (es. 50/100);
+- per l'organizzatore: **Nuova partita** (fiches e bui ripartono da capo) e **Chiudi il tavolo**;
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
@@ -145,6 +147,8 @@ npx cap open android         # poi in Android Studio: Build → Build APK
 cd server
 npm install
 npm test          # collaudo del motore: valutazione mani e migliaia di mani simulate
+# bui crescenti e iscrizioni tardive (server avviato con FAST_TEST=1 TEST_MINUTE_MS=1000):
+node test-levels.js
 npm start         # server su http://localhost:3000
 ```
 

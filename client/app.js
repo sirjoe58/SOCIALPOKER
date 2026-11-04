@@ -184,12 +184,18 @@
     socket.on('state', st => {
       const first = !S || S.code !== st.code;
       const old = S; S = st; clockOffset = st.now - Date.now();
+      if (old && old.bb && st.bb > old.bb && !first) { Sfx.level(); toast(`I bui salgono a ${fmt(st.sb)}/${fmt(st.bb)}`); }
       if (first) { prevSeq = st.logSeq; prevHand = st.handNo; } else fx(old);
       render();
     });
     socket.on('chat', m => addChat(m, true));
     socket.on('chatHistory', list => { $('chatList').innerHTML = ''; list.forEach(m => addChat(m, false)); });
     socket.on('classifica', list => { live = list || []; renderLive(); });
+    socket.on('notice', t => toast(t));
+    socket.on('closed', ({ by }) => {
+      roomCode = ''; store.del('pta_room'); S = null; showHome();
+      toast(`${by} ha chiuso il tavolo. Grazie per la partita!`);
+    });
     loadPlayers();
   }
 
@@ -220,7 +226,8 @@
     if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
-      settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value },
+      settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
@@ -320,7 +327,7 @@
   function render() {
     if (!S) return;
     $('tCode').textContent = S.code;
-    $('tBlinds').textContent = `Bui ${fmt(S.sb)}/${fmt(S.bb)} · ${S.handNo ? 'mano ' + S.handNo : 'in attesa'}`;
+    renderTopInfo();
     const playing = S.started && S.phase !== 'waiting';
     const seated = S.seats.filter(Boolean).length;
     $('lobby').hidden = playing;
@@ -353,21 +360,42 @@
     renderMenu();
   }
 
+  // barra in alto: bui, prossimo livello, iscrizioni
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function renderTopInfo() {
+    if (!S) return;
+    const B = S.blinds || {}, el = $('tBlinds');
+    const parts = [`Bui ${fmt(S.sb)}/${fmt(S.bb)}`];
+    if (B.nextBb && B.levelEndsAt) {
+      const left = B.levelEndsAt - (Date.now() + clockOffset);
+      parts.push(left > 0 ? `<span class="lvl">${fmt(B.nextSb)}/${fmt(B.nextBb)} tra ${mmss(left)}</span>` : `<span class="lvl">${fmt(B.pendingSb)}/${fmt(B.pendingBb)} dalla prossima mano</span>`);
+    } else if (!S.started && B.minutes) parts.push(`salgono ogni ${B.minutes} min`);
+    if (B.pendingReset) parts.push('<span class="lvl">nuova partita a fine mano</span>');
+    else if (S.started && B.closeBB) parts.push(B.regOpen ? `<span class="reg">iscrizioni aperte</span>` : `<span class="reg closed">iscrizioni chiuse</span>`);
+    else parts.push(S.handNo ? 'mano ' + S.handNo : 'in attesa');
+    el.innerHTML = parts.join(' · ');
+  }
+  setInterval(renderTopInfo, 1000);
+
   // posizione dei posti sull'ovale (in pixel, relativa al tavolo)
   function geometry() {
     const t = $('table'), W = t.clientWidth, H = t.clientHeight;
     return { W, H, cx: W / 2, cy: H / 2, rx: W / 2, ry: H / 2 };
   }
+  // i posti si distribuiscono sull'ovale in base a quanti giocatori sono seduti: il tavolo "si allarga" quando entra qualcuno
   function seatXY(i, g, k = 1) {
-    const rel = S.you >= 0 ? (i - S.you + S.maxSeats) % S.maxSeats : i;
-    const a = Math.PI / 2 + rel * 2 * Math.PI / S.maxSeats;
+    const occ = S.seats.map((p, j) => (p ? j : -1)).filter(j => j >= 0);
+    const n = Math.max(2, occ.length);
+    const pos = occ.indexOf(i), mine = S.you >= 0 ? occ.indexOf(S.you) : 0;
+    const rel = ((pos - mine) % n + n) % n;
+    const a = Math.PI / 2 + rel * 2 * Math.PI / n;
     return { x: g.cx + g.rx * k * Math.cos(a), y: g.cy + g.ry * k * Math.sin(a) };
   }
   let resultShown = 0;
   function renderSeats() {
     const wrap = $('seats'); wrap.innerHTML = '';
     const g = geometry(); if (!g.W) return;
-    const compact = S.maxSeats >= 8, small = g.W < 520;
+    const compact = S.seats.filter(Boolean).length >= 8, small = g.W < 520;
     wrap.classList.toggle('compact', compact);
     const winners = new Set();
     if (S.result) S.result.pots.forEach(p => p.winners.forEach(w => winners.add(w)));
@@ -380,7 +408,7 @@
       let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
       const el = document.createElement('div');
       el.className = 'seat' + (compact ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
-        + (!p.connected ? ' away' : '') + (p.sittingOut ? ' out' : '') + (winners.has(i) ? ' winner' : '');
+        + (!p.connected ? ' away' : '') + (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '') + (winners.has(i) ? ' winner' : '');
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
       el.dataset.seat = i;
       const ava = document.createElement('div'); ava.className = 'ava'; ava.appendChild(avImg(p.avatar));
@@ -447,6 +475,7 @@
     act.hidden = false;
     if (!me) { act.appendChild(waitEl('Stai guardando la partita.')); return layoutFooter(); }
     if (me.stack === 0 && !me.inHand || (me.stack === 0 && S.phase === 'showdown')) {
+      if (S.blinds && !S.blinds.rebuyOpen) { act.appendChild(waitEl('Hai finito le fiches. Le ricariche sono chiuse: puoi guardare la partita.')); return layoutFooter(); }
       const b = btn('Ricarica fiches', 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
       act.appendChild(b); return layoutFooter();
     }
@@ -517,6 +546,7 @@
   // ---------- lobby / menu ----------
   $('startBtn').addEventListener('click', () => socket.emit('start'));
   function invite() {
+    if (S.blinds && !S.blinds.regOpen) return toast('Le iscrizioni sono chiuse: nuovi giocatori non possono più entrare.');
     const text = `Ti invito al mio tavolo di Texas Hold'em su Poker tra Amici (SOCIALPOKER).\nCodice del tavolo: ${S.code}\nDa iPhone o dal browser apri: ${serverUrl()}/?t=${S.code}`;
     if (navigator.share) navigator.share({ title: 'Poker tra Amici', text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invito copiato: incollalo su WhatsApp'));
@@ -531,11 +561,21 @@
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
       .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''), p.avatar)));
     const me = S.you >= 0 ? S.seats[S.you] : null;
-    $('rebuyBtn').disabled = !me || me.stack > 0;
+    $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
+    $('hostBox').hidden = !S.host;
+    $('newGameBtn').disabled = !!(S.blinds && S.blinds.pendingReset);
     $('sitBtn').textContent = me && me.sittingOut && me.stack > 0 ? 'Torna a giocare' : 'Salta le prossime mani';
     $('sitBtn').disabled = !me || me.stack === 0;
   }
   $('rebuyBtn').addEventListener('click', () => { socket.emit('rebuy'); closeSheets(); });
+  $('newGameBtn').addEventListener('click', () => {
+    if (!confirm('Iniziare una nuova partita? Le fiches di tutti tornano a quelle iniziali e i bui ripartono dal primo livello. I giocatori restano seduti.')) return;
+    socket.emit('newGame'); closeSheets();
+  });
+  $('closeTableBtn').addEventListener('click', () => {
+    if (!confirm('Chiudere il tavolo? La serata finisce per tutti e ognuno torna alla schermata iniziale.')) return;
+    socket.emit('closeTable');
+  });
   $('sitBtn').addEventListener('click', () => { const me = S.seats[S.you]; socket.emit('sitout', !(me && me.sittingOut)); closeSheets(); });
   $('leaveBtn').addEventListener('click', () => {
     if (!confirm('Vuoi davvero lasciare il tavolo? Le tue fiches andranno perse.')) return;

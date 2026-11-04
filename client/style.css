@@ -388,3 +388,14 @@ input.full { margin: 6px 0 12px; }
   .me.raising .my-cards, .me.raising .my-info { display: none; }
   .me.raising .raise-cards { display: inline-flex; }
 }
+
+/* creazione tavolo: due righe di opzioni */
+.create-body .wide2 { grid-column: span 2; } .create-body .wide1 { grid-column: span 1; }
+.create-body .wide1 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.host-box { display: grid; gap: 8px; border-top: 1px solid #33261c; padding-top: 4px; }
+.host-box h3 { margin: 6px 0 0; }
+.menu { overflow-y: auto; }
+.topinfo .reg { color: var(--ok); } .topinfo .reg.closed { color: var(--bad); }
+.topinfo .lvl { color: var(--brass-hi); }
+
+.seat.waiting .st::after { content: ' · in attesa'; color: var(--muted); font-size: 11px; font-weight: 600; }
