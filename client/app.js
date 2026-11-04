@@ -228,13 +228,21 @@
     if (c.length !== 6) return homeErr('Il codice ha 6 caratteri.');
     join(c, false);
   });
+  let tableMode = 'normal';
+  document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => {
+    tableMode = b.dataset.mode;
+    document.querySelectorAll('.mode').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+    document.querySelectorAll('.normal-only').forEach(e => e.hidden = tableMode === 'fast');
+    document.querySelectorAll('.fast-only').forEach(e => e.hidden = tableMode !== 'fast');
+    Sfx.click();
+  }));
   $('createBtn').addEventListener('click', () => {
     homeErr();
     if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
-        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value },
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, rebuy: $('setRebuy').value === '1', mode: tableMode },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
@@ -394,7 +402,20 @@
     renderTopInfo();
     const playing = S.started && S.phase !== 'waiting';
     const seated = S.seats.filter(Boolean).length;
-    $('lobby').hidden = playing;
+    // partita finita: resta un solo giocatore con fiches e non entra più nessuno
+    const alive = S.seats.filter(p => p && p.stack > 0);
+    const over = S.started && !playing && alive.length === 1 && S.blinds && !S.blinds.rebuyOpen;
+    $('champ').hidden = !over;
+    if (over) {
+      const w = alive[0];
+      $('champName').textContent = w.name;
+      const av = document.querySelector('.champ-av'); av.innerHTML = ''; av.appendChild(avImg(w.avatar));
+      $('champHint').textContent = (S.host ? 'Per giocare ancora: menu ☰ → Nuova partita.' : 'In attesa che l\'organizzatore avvii una nuova partita.')
+        + (S.blinds.regOpen ? ' Possono ancora entrare nuovi giocatori con il codice.' : '');
+      if (!champShown) { champShown = true; Sfx.win(); }
+    } else champShown = false;
+    document.querySelector('.felt').classList.toggle('no-print', !playing);
+    $('lobby').hidden = playing || over;
     $('boardWrap').hidden = !playing;
     if (!playing) {
       $('bigCode').textContent = S.code;
@@ -435,6 +456,7 @@
       parts.push(left > 0 ? `<span class="lvl">${fmt(B.nextSb)}/${fmt(B.nextBb)} tra ${mmss(left)}</span>` : `<span class="lvl">${fmt(B.pendingSb)}/${fmt(B.pendingBb)} dalla prossima mano</span>`);
     } else if (!S.started && B.minutes) parts.push(`salgono ogni ${B.minutes} min`);
     if (B.pendingReset) parts.push('<span class="lvl">nuova partita a fine mano</span>');
+    else if (B.fast && !S.started) parts.push('<span class="lvl">⚡ tavolo veloce</span>');
     else if (S.started && B.closeBB) parts.push(B.regOpen ? `<span class="reg">iscrizioni aperte</span>` : `<span class="reg closed">iscrizioni chiuse</span>`);
     else parts.push(S.handNo ? 'mano ' + S.handNo : 'in attesa');
     el.innerHTML = parts.join(' · ');
@@ -456,7 +478,7 @@
     const e = 2 / 3.2, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
     return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
-  let resultShown = 0;
+  let resultShown = 0, champShown = false;
   function renderSeats() {
     const wrap = $('seats'); wrap.innerHTML = '';
     const g = geometry(); if (!g.W) return;
@@ -477,9 +499,10 @@
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
       el.dataset.seat = i;
       const ava = document.createElement('div'); ava.className = 'ava'; ava.appendChild(avImg(p.avatar));
+      if (S.toAct === i && S.phase !== 'showdown') { const ar = document.createElement('div'); ar.className = 'turn-arrow'; ar.setAttribute('aria-label', 'Tocca a ' + p.name); el.appendChild(ar); }
       const plate = document.createElement('div'); plate.className = 'plate';
       const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (i === S.you ? 'Tu' : p.name) + (p.host ? ' ★' : '');
-      const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && S.phase !== 'showdown' ? 'All-in' : fmt(p.stack);
+      const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? 'All-in' : fmt(p.stack);
       plate.append(nm, st);
       el.append(ava, plate);
       if (p.shown && i !== S.you) { const s = document.createElement('div'); s.className = 'shown'; s.textContent = p.shown.name; el.appendChild(s); }
@@ -527,7 +550,7 @@
     }
     mc.querySelectorAll('.card').forEach(c => c.classList.toggle('dim', !!(me && me.folded && S.phase !== 'waiting')));
     const info = $('myInfo');
-    if (!me) info.innerHTML = '<b>Spettatore</b>';
+    if (!me) info.innerHTML = S.spectator ? '<b>Spettatore</b><span class="net">Hai finito le fiches: guardi la partita. Rientri con la prossima partita.</span>' : '<b>Spettatore</b>';
     else {
       const net = me.net;
       const hv = me.cards.length && !me.folded ? handName(me.cards.concat(S.board)) : '';
@@ -547,9 +570,9 @@
     $('me').classList.toggle('raising', !$('raisePanel').hidden);
     if (!$('raisePanel').hidden) { act.hidden = true; layoutFooter(); return; }
     act.hidden = false;
-    if (!me) { act.appendChild(waitEl('Stai guardando la partita.')); return layoutFooter(); }
+    if (!me) { act.appendChild(waitEl(S.toAct >= 0 && S.seats[S.toAct] ? `Stai guardando · tocca a ${S.seats[S.toAct].name}` : 'Stai guardando la partita.')); return layoutFooter(); }
     if (me.stack === 0 && !me.inHand || (me.stack === 0 && S.phase === 'showdown')) {
-      if (S.blinds && !S.blinds.rebuyOpen) { act.appendChild(waitEl('Hai finito le fiches. Le ricariche sono chiuse: puoi guardare la partita.')); return layoutFooter(); }
+      if (S.blinds && !S.blinds.rebuyOpen) { act.appendChild(waitEl('Hai finito le fiches: dalla prossima mano guardi la partita da spettatore.')); return layoutFooter(); }
       const b = btn('Ricarica fiches', 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
       act.appendChild(b); return layoutFooter();
     }
@@ -668,6 +691,12 @@
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
       .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''), p.avatar)));
+    if (S.spectators && S.spectators.length) {
+      const li = document.createElement('li'); li.className = 'empty';
+      li.innerHTML = '<span class="spect">👀 Spettatori: <b></b></span>';
+      li.querySelector('b').textContent = S.spectators.map(x => x.name).join(', ');
+      ol.appendChild(li);
+    }
     const me = S.you >= 0 ? S.seats[S.you] : null;
     $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
     $('hostBox').hidden = !S.host;

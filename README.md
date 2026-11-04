@@ -4,7 +4,8 @@ Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **c
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
 - da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
-- **bui crescenti** (timer da 10 a 15 minuti) con **registrazione tardiva** e ricariche aperte fino ai bui 25/50 o 50/100;
+- **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né ricariche;
+- **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **ricariche** a scelta (chi finisce le fiches senza ricarica resta come **spettatore**);
 - **valore della propria mano** sempre visibile e **preselezioni** Check / Check-Passa / Chiama;
 - per l'organizzatore: **Nuova partita** (fiches e bui ripartono da capo) e **Chiudi il tavolo**;
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
@@ -150,6 +151,8 @@ npm install
 npm test          # collaudo del motore: valutazione mani e migliaia di mani simulate
 # bui crescenti e iscrizioni tardive (server avviato con FAST_TEST=1 TEST_MINUTE_MS=1000):
 node test-levels.js
+# tavolo veloce e spettatori (server avviato con FAST_TEST=1 TEST_MINUTE_MS=200):
+node test-fast.js
 npm start         # server su http://localhost:3000
 ```
 

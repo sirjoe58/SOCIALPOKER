@@ -96,16 +96,26 @@ const cleanName = n => String(n || '').replace(/[<>]/g, '').trim().slice(0, 16) 
 function createRoom(hostToken, settings) {
   const code = newCode();
   const bb = clampInt(settings.bb, 2, 100000, 20);
-  // timer dei bui: da 10 a 15 minuti (0 = bui fissi); iscrizioni tardive fino ai bui 50/100
-  const minutes = [0, 10, 11, 12, 13, 14, 15].includes(+settings.levelMinutes) ? +settings.levelMinutes : 15;
-  const closeBB = settings.closeBB === undefined ? 100 : ([0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 100);
-  let base = SB_LEVELS.indexOf(Math.floor(bb / 2)); if (base < 0) base = 0;
+  const fast = settings.mode === 'fast';
+  // timer dei bui: da 5 a 15 minuti (0 = bui fissi)
+  let minutes = clampInt(settings.levelMinutes, 0, 15, 15); if (minutes > 0 && minutes < 5) minutes = 5;
+  // registrazione tardiva fino ai bui scelti (0 = sempre, -1 = nessuna dopo l'inizio)
+  let closeBB = settings.closeBB === undefined ? 100 : ([0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 100);
+  let rebuy = settings.rebuy !== false;
+  let maxSeats = clampInt(settings.maxSeats, 2, MAX_SEATS, MAX_SEATS);
+  // livelli: normali (10/20, 15/30, 25/50, 50/100…) oppure, al tavolo veloce, bui che raddoppiano
+  let levels = SB_LEVELS;
+  if (fast) {
+    minutes = 5; closeBB = -1; rebuy = false; maxSeats = Math.min(maxSeats, 6);
+    const sb0 = Math.max(1, Math.floor(bb / 2)); levels = Array.from({ length: 16 }, (_, k) => sb0 * 2 ** k);
+  }
+  let base = levels.indexOf(Math.floor(bb / 2)); if (base < 0) base = 0;
   const room = {
     code, hostToken, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
-    blinds: { minutes, closeBB, base, startedAt: 0, applied: base },
+    blinds: { minutes, closeBB, base, startedAt: 0, applied: base, levels, rebuy, fast },
     players: new Map(),                    // token -> { seat, name, sockets:Set }
     table: new Table({
-      maxSeats: clampInt(settings.maxSeats, 2, MAX_SEATS, MAX_SEATS),
+      maxSeats,
       bb, sb: Math.max(1, Math.floor(bb / 2)),
       startStack: clampInt(settings.stack, bb * 10, 10000000, 1000),
     }),
@@ -119,20 +129,24 @@ function createRoom(hostToken, settings) {
 function levelIdx(room, now = Date.now()) {
   const b = room.blinds;
   if (!b.minutes || !room.started || !b.startedAt) return b.base;
-  return Math.min(SB_LEVELS.length - 1, b.base + Math.floor((now - b.startedAt) / (b.minutes * MINUTE_MS)));
+  return Math.min(b.levels.length - 1, b.base + Math.floor((now - b.startedAt) / (b.minutes * MINUTE_MS)));
 }
-const bbAt = i => SB_LEVELS[i] * 2;
+const sbAt = (room, i) => room.blinds.levels[i];
+const bbAt2 = (room, i) => room.blinds.levels[i] * 2;
 function regOpen(room) {
   const b = room.blinds;
-  return !room.started || !b.closeBB || bbAt(levelIdx(room)) <= b.closeBB;
+  if (!room.started || b.closeBB === 0) return true;
+  if (b.closeBB < 0) return false;
+  return bbAt2(room, levelIdx(room)) <= b.closeBB;
 }
-const rebuyOpen = room => !room.blinds.minutes || regOpen(room);
+const rebuyOpen = room => room.blinds.rebuy && (!room.blinds.minutes || regOpen(room));
 function blindsInfo(room) {
-  const b = room.blinds, i = levelIdx(room), last = i >= SB_LEVELS.length - 1;
+  const b = room.blinds, i = levelIdx(room), last = i >= b.levels.length - 1;
   return {
     minutes: b.minutes, closeBB: b.closeBB, closeSB: b.closeBB / 2, regOpen: regOpen(room), rebuyOpen: rebuyOpen(room),
-    pendingSb: SB_LEVELS[i], pendingBb: bbAt(i),          // bui che partono dalla prossima mano
-    nextSb: b.minutes && !last ? SB_LEVELS[i + 1] : 0, nextBb: b.minutes && !last ? bbAt(i + 1) : 0,
+    rebuy: b.rebuy, fast: b.fast,
+    pendingSb: sbAt(room, i), pendingBb: bbAt2(room, i),          // bui che partono dalla prossima mano
+    nextSb: b.minutes && !last ? sbAt(room, i + 1) : 0, nextBb: b.minutes && !last ? bbAt2(room, i + 1) : 0,
     levelEndsAt: b.minutes && room.started && b.startedAt && !last ? b.startedAt + (i - b.base + 1) * b.minutes * MINUTE_MS : 0,
     pendingReset: !!room.pendingReset,
   };
@@ -140,10 +154,10 @@ function blindsInfo(room) {
 function applyLevel(room) {
   const t = room.table, b = room.blinds, i = levelIdx(room);
   if (i === b.applied) return;
-  const wasOpen = !b.closeBB || bbAt(b.applied) <= b.closeBB;
-  b.applied = i; t.sb = SB_LEVELS[i]; t.bb = bbAt(i);
+  const wasOpen = b.closeBB > 0 && bbAt2(room, b.applied) <= b.closeBB;
+  b.applied = i; t.sb = sbAt(room, i); t.bb = bbAt2(room, i);
   sysMsg(room, `I bui salgono a ${t.sb}/${t.bb}`);
-  if (wasOpen && b.closeBB && t.bb > b.closeBB) sysMsg(room, 'Iscrizioni e ricariche chiuse: da ora non entrano nuovi giocatori.');
+  if (wasOpen && t.bb > b.closeBB) sysMsg(room, b.rebuy ? 'Registrazione tardiva e ricariche chiuse.' : 'Registrazione tardiva chiusa: da ora non entrano nuovi giocatori.');
 }
 
 function stateFor(room, token) {
@@ -177,6 +191,8 @@ function stateFor(room, token) {
     result: t.phase === 'showdown' ? t.result : null,
     log: t.log.slice(-14), logSeq: t.logSeq || 0,
     blinds: blindsInfo(room),
+    spectator: !!(me && me.seat < 0),
+    spectators: [...room.players.values()].filter(p => p.seat < 0).map(p => ({ name: p.name, avatar: p.avatar || 1 })),
   };
 }
 
@@ -247,6 +263,15 @@ function startNext(room) {
     p.sittingOut = p.stack === 0 || p.sitOutReq || (pl && !pl.sockets.size && Date.now() - pl.leftAt > 120000);
   });
   applyLevel(room);
+  if (!rebuyOpen(room)) {
+    t.seats.forEach((p, i) => {
+      if (!p || p.stack > 0) return;
+      const pl = room.players.get(p.token);
+      if (pl) { pl.seat = -1; pl.avatar = p.avatar; }
+      t.seats[i] = null;
+      sysMsg(room, `${p.name} ha finito le fiches: ora guarda la partita da spettatore.`);
+    });
+  }
   if (t.startHand()) {
     t.lastNames = t.seats.map(p => (p ? p.name : null));
     tick(room);
@@ -274,7 +299,13 @@ function resetGame(room) {
       folded: true, allIn: false, acted: false, inHand: false, shown: null });
   });
   const b = room.blinds;
-  b.applied = b.base; b.startedAt = 0; t.sb = SB_LEVELS[b.base]; t.bb = bbAt(b.base);
+  b.applied = b.base; b.startedAt = 0; t.sb = sbAt(room, b.base); t.bb = bbAt2(room, b.base);
+  // chi era diventato spettatore torna al tavolo per la nuova partita
+  for (const [tok, pl] of room.players) {
+    if (pl.seat >= 0) continue;
+    const seat = t.addPlayer({ name: pl.name, token: tok, avatar: pl.avatar || 1 });
+    if (seat >= 0) pl.seat = seat;
+  }
   Object.assign(t, { phase: 'waiting', board: [], result: null, dealer: -1, toAct: -1, autoRunout: false });
   room.started = false;
   sysMsg(room, 'Nuova partita pronta: fiches azzerate. L\'organizzatore può iniziare quando volete.');
@@ -309,7 +340,7 @@ io.on('connection', socket => {
     const avatar = cleanAvatar(msg.avatar);
     const seat = r.table.addPlayer({ name, token: tok, avatar });
     touchPlayer(name, avatar);
-    r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
+    r.players.set(tok, { seat, name, avatar, sockets: new Set(), leftAt: 0 });
     attach(r, tok);
     sysMsg(r, `${name} ha creato il tavolo`);
     ack({ ok: true, code: r.code });
@@ -328,17 +359,23 @@ io.on('connection', socket => {
       ack({ ok: true, code: r.code });
       return tick(r);
     }
+    if (pl && pl.seat < 0) {                           // spettatore che si ricollega
+      if (msg.avatar) pl.avatar = cleanAvatar(msg.avatar);
+      attach(r, tok); ack({ ok: true, code: r.code }); return broadcast(r);
+    }
     if (!regOpen(r)) {
       const c = r.blinds.closeBB;
-      return ack({ ok: false, error: `Le iscrizioni a questo tavolo sono chiuse: i bui hanno superato ${c / 2}/${c}.` });
+      return ack({ ok: false, error: c < 0 ? 'La partita a questo tavolo è già iniziata: non è prevista la registrazione tardiva.'
+        : `Le iscrizioni a questo tavolo sono chiuse: i bui hanno superato ${c / 2}/${c}.` });
     }
     const name = cleanName(msg.name);
-    if (r.table.seats.some(p => p && p.name.toLowerCase() === name.toLowerCase()))
+    if (r.table.seats.some(p => p && p.name.toLowerCase() === name.toLowerCase()) ||
+        [...r.players.values()].some(p => p.name.toLowerCase() === name.toLowerCase()))
       return ack({ ok: false, error: 'Nome già usato a questo tavolo.' });
     const avatar = cleanAvatar(msg.avatar);
     const seat = r.table.addPlayer({ name, token: tok, avatar, sittingOut: r.table.inProgress() });
     if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
-    r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
+    r.players.set(tok, { seat, name, avatar, sockets: new Set(), leftAt: 0 });
     touchPlayer(name, avatar);
     attach(r, tok);
     sysMsg(r, `${name} si è seduto al tavolo`);
@@ -364,8 +401,11 @@ io.on('connection', socket => {
     room.started = true;
     room.blinds.startedAt = Date.now(); room.blinds.applied = room.blinds.base;
     const b = room.blinds;
-    sysMsg(room, 'La partita è iniziata. Buona fortuna!' + (b.minutes ? ` I bui salgono ogni ${b.minutes} minuti` +
-      (b.closeBB ? `; iscrizioni e ricariche aperte fino ai bui ${b.closeBB / 2}/${b.closeBB}.` : '.') : ''));
+    sysMsg(room, 'La partita è iniziata. Buona fortuna!' +
+      (b.fast ? ` Tavolo veloce: i bui raddoppiano ogni ${b.minutes} minuti, niente registrazione tardiva né ricariche.`
+        : (b.minutes ? ` I bui salgono ogni ${b.minutes} minuti` : '') +
+          (b.closeBB > 0 ? `; registrazione tardiva fino ai bui ${b.closeBB / 2}/${b.closeBB}` : '') +
+          (b.rebuy ? '; ricariche ammesse' + (b.closeBB > 0 ? ' fino allo stesso livello.' : '.') : '; ricariche non ammesse.')));
     startNext(room);
   });
 
@@ -379,7 +419,7 @@ io.on('connection', socket => {
   socket.on('rebuy', () => {
     if (!room) return;
     const pl = room.players.get(token);
-    if (!rebuyOpen(room)) return socket.emit('notice', 'Le ricariche sono chiuse: i bui hanno superato il limite delle iscrizioni.');
+    if (!rebuyOpen(room)) return socket.emit('notice', room.blinds.rebuy ? 'Le ricariche sono chiuse: i bui hanno superato il limite.' : 'A questo tavolo le ricariche non sono ammesse.');
     if (pl && room.table.rebuy(pl.seat)) {
       sysMsg(room, `${pl.name} ha ricaricato ${room.table.startStack} fiches`);
       if (room.started && room.table.phase === 'waiting') startNext(room); else broadcast(room);
@@ -441,9 +481,11 @@ io.on('connection', socket => {
   socket.on('avatar', a => {
     if (!room) return;
     const pl = room.players.get(token);
-    const p = pl && room.table.seats[pl.seat];
-    if (!p) return;
-    p.avatar = cleanAvatar(a); touchPlayer(p.name, p.avatar);
+    if (!pl) return;
+    const p = room.table.seats[pl.seat];
+    pl.avatar = cleanAvatar(a);
+    if (p) p.avatar = pl.avatar;
+    touchPlayer(pl.name, pl.avatar);
     broadcast(room);
   });
 
@@ -453,7 +495,7 @@ io.on('connection', socket => {
     text = String(text || '').trim().slice(0, 200);
     if (!pl || !text) return;
     const p = room.table.seats[pl.seat];
-    const m = { name: pl.name, avatar: p ? p.avatar : 1, text, time: Date.now() };
+    const m = { name: pl.name, avatar: p ? p.avatar : (pl.avatar || 1), text, time: Date.now() };
     room.chat.push(m); if (room.chat.length > 100) room.chat.shift();
     io.to(room.code).emit('chat', m);
   });
