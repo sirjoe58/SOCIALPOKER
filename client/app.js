@@ -175,6 +175,7 @@
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
     ['tableBoard', 'liveBoard'].forEach(id => $(id).hidden = id !== t.dataset.tab);
+    $('resetRankBtn').hidden = !(S && S.host && t.dataset.tab === 'liveBoard');
   }));
 
   // ---------- connessione ----------
@@ -659,7 +660,10 @@
   $('inviteBtn').addEventListener('click', invite);
   $('menuInvite').addEventListener('click', invite);
   $('menuLook').addEventListener('click', openLook);
-  $('menuBtn').addEventListener('click', () => openSheet('menu'));
+  $('menuBtn').addEventListener('click', () => {
+    openSheet('menu');
+    $('resetRankBtn').hidden = !(S && S.host && !$('liveBoard').hidden);
+  });
   function renderMenu() {
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
@@ -672,6 +676,10 @@
     $('sitBtn').disabled = !me || me.stack === 0;
   }
   $('rebuyBtn').addEventListener('click', () => { socket.emit('rebuy'); closeSheets(); });
+  $('resetRankBtn').addEventListener('click', () => {
+    if (!confirm('Azzerare la classifica generale? Saldo, mani e serate di tutti tornano a zero (nomi e avatar restano). Una copia della classifica attuale viene salvata.')) return;
+    socket.emit('resetRanking', null, res => toast(res && res.ok ? 'Classifica azzerata' : (res && res.error) || 'Operazione non riuscita'));
+  });
   $('newGameBtn').addEventListener('click', () => {
     if (!confirm('Iniziare una nuova partita? Le fiches di tutti tornano a quelle iniziali e i bui ripartono dal primo livello. I giocatori restano seduti.')) return;
     socket.emit('newGame'); closeSheets();

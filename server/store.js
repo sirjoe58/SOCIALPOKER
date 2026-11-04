@@ -61,12 +61,13 @@ async function load() {
 
 let saving = false;
 // avatarsChanged: le foto si inviano solo quando cambiano (sono più pesanti)
-async function save(data, avatars, avatarsChanged) {
+async function save(data, avatars, avatarsChanged, extra) {
   const txt = JSON.stringify(data, null, 1);
   const avTxt = JSON.stringify(avatars || {});
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LOCAL, txt);
     if (avatarsChanged) fs.writeFileSync(LOCAL_AV, avTxt);
+    if (extra) for (const [f, t] of Object.entries(extra)) fs.writeFileSync(path.join(DATA_DIR, f), t);
   } catch {}
   if (!TOKEN || !gistId) return true;
   if (saving) return false;              // salvataggio già in corso: riprova al giro dopo
@@ -75,6 +76,7 @@ async function save(data, avatars, avatarsChanged) {
   try {
     const files = { [FILE]: { content: txt } };
     if (avatarsChanged) files[AVFILE] = { content: avTxt };
+    if (extra) for (const [f, t] of Object.entries(extra)) files[f] = { content: t };
     const r = await gh(`/gists/${gistId}`, { method: 'PATCH', body: JSON.stringify({ files }) });
     ok = r.ok;
     if (!r.ok) console.error('Salvataggio Gist fallito:', r.status);

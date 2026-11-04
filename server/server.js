@@ -386,6 +386,21 @@ io.on('connection', socket => {
     }
   });
 
+  // azzera la classifica generale (solo l'organizzatore di un tavolo); prima ne salva una copia
+  socket.on('resetRanking', (_, ack) => {
+    if (typeof ack !== 'function') ack = () => {};
+    if (!isHost()) return ack({ ok: false, error: 'Solo l\'organizzatore del tavolo può azzerare la classifica.' });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const backup = JSON.stringify({ salvata: new Date().toISOString(), classifica: stats }, null, 1);
+    Object.values(stats).forEach(p => { p.mani = 0; p.vinte = 0; p.saldo = 0; p.serate = 0; });   // nomi e avatar restano
+    store.save(stats, customAvatars, false, { [`classifica-copia-${stamp}.json`]: backup });
+    statsDirty = false;
+    io.emit('classifica', leaderboard());
+    const who = (room.players.get(token) || {}).name || 'L\'organizzatore';
+    sysMsg(room, `${who} ha azzerato la classifica generale (una copia è stata salvata).`);
+    ack({ ok: true });
+  });
+
   socket.on('newGame', () => {
     if (!isHost()) return;
     if (room.table.inProgress()) {

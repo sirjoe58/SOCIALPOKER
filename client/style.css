@@ -435,3 +435,10 @@ input.full { margin: 6px 0 12px; }
   .felt-print { top: 61%; }
   .board-wrap { transform: translateY(-12%); }
 }
+
+/* tutti i pannelli scorrono se non entrano nello schermo */
+.sheet { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sheet .sheet-head { position: sticky; top: 0; background: #17110d; z-index: 2; }
+.avatars { overflow: hidden; } .avatars .avatar-grid { min-height: 0; }
+.small-btn { padding: 8px 12px; font-size: 13px; margin: -4px 0 12px; justify-self: start; }
+.sheet::-webkit-scrollbar { width: 8px; } .sheet::-webkit-scrollbar-thumb { background: #5a4231; border-radius: 4px; }
