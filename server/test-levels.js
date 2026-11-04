@@ -48,8 +48,8 @@ const join = (b, code) => new Promise(r => b.s.emit('join', { code, name: b.name
   const late = await bot('Rita'); const r = await join(late, code);
   console.log('  Rita (in ritardo):', r.ok ? 'entrata' : 'rifiutata - ' + r.error);
   assert(!r.ok);
-  const seated = host.state.seats.filter(Boolean).length;
-  assert.strictEqual(seated, 6); console.log('  giocatori seduti:', seated);
+  const seated = host.state.seats.filter(Boolean).length, spect = host.state.spectators.length;
+  assert.strictEqual(seated + spect, 6); console.log('  giocatori seduti:', seated, '+ spettatori (fiches finite):', spect);
   // riconnessione di chi è già seduto: deve funzionare anche a iscrizioni chiuse
   const anna = bots.find(b => b.name === 'Anna'); anna.s.close(); await sleep(300);
   const anna2 = io(URL, { transports: ['websocket'], forceNew: true });

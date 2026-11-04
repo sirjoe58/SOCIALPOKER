@@ -19,6 +19,7 @@
   const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (ios && !standalone && !packaged) $('iosTip').hidden = false;
 
+  $('appVersion').textContent = 'Versione ' + (window.APP_VERSION || '?');
   $('name').value = store.get('pta_name', '');
   const qs = new URLSearchParams(location.search);
   if (qs.get('t')) $('code').value = qs.get('t').toUpperCase();
@@ -199,6 +200,10 @@
     socket.on('chatHistory', list => { $('chatList').innerHTML = ''; list.forEach(m => addChat(m, false)); });
     socket.on('classifica', list => { live = list || []; renderLive(); });
     socket.on('notice', t => toast(t));
+    socket.on('kicked', ({ by }) => {
+      roomCode = ''; store.del('pta_room'); S = null; showHome();
+      toast(`${by} ti ha allontanato dal tavolo.`);
+    });
     socket.on('closed', ({ by }) => {
       roomCode = ''; store.del('pta_room'); S = null; showHome();
       toast(`${by} ha chiuso il tavolo. Grazie per la partita!`);
@@ -299,6 +304,8 @@
       if (/^— Mano n/.test(line)) { badges.clear(); later(Sfx.deal); }
       else if (/ passa$/.test(line)) { badge(seat, 'Passa', 'fold'); later(Sfx.fold); }
       else if (/ fa check$/.test(line)) { badge(seat, 'Check'); later(Sfx.check); }
+      else if (/ mostra /.test(line)) { later(Sfx.flip); }
+      else if (/\(sit-out\) paga/.test(line)) { badge(seat, 'Sit-out: paga il buio'); later(() => Sfx.chips(2)); }
       else if (/ chiama /.test(line)) {
         const allin = /all-in/.test(line);
         badge(seat, allin ? 'All-in' : 'Chiama', allin ? 'allin' : ''); later(allin ? Sfx.allin : () => Sfx.chips(3));
@@ -495,7 +502,7 @@
       let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
       const el = document.createElement('div');
       el.className = 'seat' + (compact ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
-        + (!p.connected ? ' away' : '') + (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '') + (winners.has(i) ? ' winner' : '');
+        + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '');
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
       el.dataset.seat = i;
       const ava = document.createElement('div'); ava.className = 'ava'; ava.appendChild(avImg(p.avatar));
@@ -506,6 +513,11 @@
       plate.append(nm, st);
       el.append(ava, plate);
       if (p.shown && i !== S.you) { const s = document.createElement('div'); s.className = 'shown'; s.textContent = p.shown.name; el.appendChild(s); }
+      else if (p.showed && i !== S.you && p.cards.length === 2 && p.cards[0] !== '??') {
+        const s = document.createElement('div'); s.className = 'shown';
+        s.innerHTML = '<span class="showtag">Mostra</span> <span class="hn"></span>'; s.querySelector('.hn').textContent = handName(p.cards.concat(S.board));
+        el.appendChild(s);
+      }
       const bd = badges.get(i);
       if (bd && bd.until > Date.now() && !winners.has(i)) { const x = document.createElement('div'); x.className = 'badge ' + (bd.cls || ''); x.textContent = bd.text; el.appendChild(x); }
       if (newResult && winners.has(i)) {
@@ -558,9 +570,14 @@
         `<span class="net">${net >= 0 ? '+' : ''}${fmt(net)} nella serata</span>`;
       const so = document.createElement('button'); so.type = 'button';
       so.className = 'sitout' + (me.sitOut || me.sittingOut ? ' on' : '');
-      so.textContent = me.sitOut || (me.sittingOut && me.stack > 0) ? '▶ Torna a giocare' : '⏸ Salta le prossime mani';
-      so.onclick = () => { socket.emit('sitout', !(me.sitOut || me.sittingOut)); Sfx.click(); };
+      so.textContent = me.sitOut ? '▶ Torna a giocare' : '⏸ Sit-out (salta le prossime mani)';
+      so.onclick = () => { socket.emit('sitout', !me.sitOut); Sfx.click(); };
       if (me.stack > 0) info.appendChild(so);
+      if (me.sitOut && me.stack > 0) {
+        const n = document.createElement('span'); n.className = 'sitout-note';
+        n.textContent = me.autoSitOut ? 'Sit-out per inattività: non ricevi carte, ma paghi i bui.' : 'Sei in sit-out: non ricevi carte, ma paghi i bui.';
+        info.insertBefore(n, so);
+      }
     }
     const act = $('actions'); act.innerHTML = ''; act.classList.remove('pre-mode');
     const L = S.legal, myTurn = !!L;
@@ -576,11 +593,19 @@
       const b = btn('Ricarica fiches', 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
       act.appendChild(b); return layoutFooter();
     }
+    // a fine mano: puoi mostrare le tue carte a tutti (bluff o no)
+    if (S.phase === 'showdown' && me.inHand && me.cards.length === 2) {
+      const visible = me.showed || (S.result && S.result.showdown && !me.folded);
+      if (!visible) {
+        act.appendChild(btn('👁 Mostra le carte', 'act-show', () => { socket.emit('show'); Sfx.flip(); }));
+        return layoutFooter();
+      }
+    }
     if (!myTurn) {
       const inPlay = me.inHand && !me.folded && !me.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase);
       if (inPlay) { act.classList.add('pre-mode'); renderPre(act, me); return layoutFooter(); }
       let msg = '';
-      if (S.started && me.sitOut) msg = 'Salterai le prossime mani.';
+      if (S.started && me.sitOut) msg = 'Sei in sit-out: tocca «Torna a giocare» per ricevere di nuovo le carte.';
       else if (S.started && me.sittingOut) msg = 'Rientri alla prossima mano.';
       else if (S.started && S.toAct >= 0 && S.seats[S.toAct]) msg = `Tocca a ${S.seats[S.toAct].name}`;
       act.appendChild(waitEl(msg)); return layoutFooter();
@@ -701,7 +726,22 @@
     $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
     $('hostBox').hidden = !S.host;
     $('newGameBtn').disabled = !!(S.blinds && S.blinds.pendingReset);
-    $('sitBtn').textContent = me && me.sittingOut && me.stack > 0 ? 'Torna a giocare' : 'Salta le prossime mani';
+    $('sitBtn').textContent = me && me.sitOut ? 'Torna a giocare' : 'Sit-out (salta le prossime mani)';
+    const kl = $('kickList'); kl.innerHTML = '';
+    if (S.host) {
+      const people = S.seats.filter((p, i) => p && i !== S.you).map(p => ({ name: p.name, avatar: p.avatar }))
+        .concat((S.spectators || []).filter(x => !(me && x.name === me.name)));
+      people.forEach(x => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.append(avImg(x.avatar), document.createTextNode('✕ ' + x.name));
+        b.onclick = () => {
+          if (!confirm(`Allontanare ${x.name} dal tavolo? Non potrà rientrare in questo tavolo.`)) return;
+          socket.emit('kick', x.name, res => toast(res && res.ok ? `${x.name} è stato allontanato` : (res && res.error) || 'Operazione non riuscita'));
+        };
+        kl.appendChild(b);
+      });
+      if (!people.length) kl.innerHTML = '<span class="hint">Nessun altro al tavolo.</span>';
+    }
     $('sitBtn').disabled = !me || me.stack === 0;
   }
   $('rebuyBtn').addEventListener('click', () => { socket.emit('rebuy'); closeSheets(); });
@@ -717,7 +757,7 @@
     if (!confirm('Chiudere il tavolo? La serata finisce per tutti e ognuno torna alla schermata iniziale.')) return;
     socket.emit('closeTable');
   });
-  $('sitBtn').addEventListener('click', () => { const me = S.seats[S.you]; socket.emit('sitout', !(me && me.sittingOut)); closeSheets(); });
+  $('sitBtn').addEventListener('click', () => { const me = S.seats[S.you]; socket.emit('sitout', !(me && me.sitOut)); closeSheets(); });
   $('leaveBtn').addEventListener('click', () => {
     if (!confirm('Vuoi davvero lasciare il tavolo? Le tue fiches andranno perse.')) return;
     socket.emit('leave'); roomCode = ''; store.del('pta_room'); S = null; showHome();

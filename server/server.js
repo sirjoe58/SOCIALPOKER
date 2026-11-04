@@ -8,7 +8,7 @@ const { Server } = require('socket.io');
 const { Table } = require('./engine');
 
 const PORT = process.env.PORT || 3000;
-const TURN_SECONDS = 30;
+const TURN_SECONDS = +process.env.TEST_TURN_S || 30;   // solo i collaudi lo accorciano
 const FAST = !!process.env.FAST_TEST;          // solo per i collaudi automatici
 const MAX_SEATS = 11;
 // livelli dei bui (small blind; il big è il doppio): 10/20, 15/30, 25/50, 50/100, 75/150, 100/200…
@@ -170,12 +170,12 @@ function stateFor(room, token) {
     const pl = room.players.get(p.token);
     let cards = [];
     if (p.inHand && p.hole.length) {
-      if (i === mySeat || (reveal && !p.folded)) cards = p.hole;
+      if (i === mySeat || (reveal && !p.folded) || p.showReq) cards = p.hole;
       else if (!p.folded) cards = ['??', '??'];
     }
     return {
       name: p.name, avatar: p.avatar || 1, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
-      inHand: p.inHand, sittingOut: p.sittingOut, sitOut: !!p.sitOutReq, cards,
+      inHand: p.inHand, sittingOut: p.sittingOut, sitOut: !!(p.sitOutReq || p.sitOut), autoSitOut: !!p.autoSitOut, showed: !!p.showReq, cards,
       connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
       shown: reveal && !p.folded && p.shown ? p.shown : null,
       net: p.stack - p.buyins * t.startStack, buyins: p.buyins,
@@ -236,18 +236,26 @@ function tick(room) {
   } else if (t.inProgress() && t.toAct >= 0) {
     const p = t.seats[t.toAct];
     const pl = p && room.players.get(p.token);
-    const secs = pl && pl.sockets.size ? TURN_SECONDS : 8;
+    const secs = pl && pl.sockets.size ? TURN_SECONDS : Math.min(8, TURN_SECONDS);
     room.deadline = Date.now() + secs * 1000;
     const seat = t.toAct, hand = t.handNo;
     room.timers.turn = setTimeout(() => {
       if (t.handNo !== hand || t.toAct !== seat || !t.inProgress()) return;
       const L = t.legal(seat);
+      const q = t.seats[seat];
       t.act(seat, L && L.canCheck ? 'check' : 'fold');
+      if (q) {
+        q.timeouts = (q.timeouts || 0) + 1;
+        if (q.timeouts >= 2 && !q.sitOutReq) {
+          q.sitOutReq = true; q.autoSitOut = true;
+          sysMsg(room, `${q.name} è inattivo: passa in sit-out (niente carte, ma paga i bui). Per rientrare: «Torna a giocare».`);
+        }
+      }
       tick(room);
     }, secs * 1000);
   } else if (t.phase === 'showdown') {
     recordHand(room);
-    const wait = FAST ? 60 : (t.result && t.result.showdown ? 6000 : 3000);
+    const wait = FAST ? +(process.env.TEST_END_MS || 60) : (t.result && t.result.showdown ? 6500 : 5000);
     room.timers.next = setTimeout(() => room.pendingReset ? resetGame(room) : startNext(room), wait);
   }
   broadcast(room);
@@ -260,7 +268,10 @@ function startNext(room) {
   t.seats.forEach(p => {
     if (!p) return;
     const pl = room.players.get(p.token);
-    p.sittingOut = p.stack === 0 || p.sitOutReq || (pl && !pl.sockets.size && Date.now() - pl.leftAt > 120000);
+    const away = pl && !pl.sockets.size && Date.now() - pl.leftAt > 120000;
+    if (away && !p.sitOutReq) { p.sitOutReq = true; p.autoSitOut = true; sysMsg(room, `${p.name} è scollegato: passa in sit-out.`); }
+    p.sitOut = p.stack > 0 && !!p.sitOutReq;
+    p.sittingOut = p.stack === 0 || p.sitOut;
   });
   applyLevel(room);
   if (!rebuyOpen(room)) {
@@ -295,7 +306,7 @@ function resetGame(room) {
   t.seats.forEach((p, i) => {
     if (!p) return;
     if (p.leaving) { t.seats[i] = null; return; }
-    Object.assign(p, { stack: t.startStack, buyins: 1, sittingOut: false, sitOutReq: false, hole: [], bet: 0, total: 0,
+    Object.assign(p, { stack: t.startStack, buyins: 1, sittingOut: false, sitOutReq: false, sitOut: false, autoSitOut: false, timeouts: 0, hole: [], bet: 0, total: 0,
       folded: true, allIn: false, acted: false, inHand: false, shown: null });
   });
   const b = room.blinds;
@@ -352,6 +363,7 @@ io.on('connection', socket => {
     const r = rooms.get(String(msg.code || '').toUpperCase().trim());
     if (!r) return ack({ ok: false, error: 'Tavolo non trovato. Controlla il codice.' });
     const tok = String(msg.token || '').slice(0, 64);
+    if (r.banned && r.banned.has(tok)) return ack({ ok: false, error: 'L\'organizzatore ti ha allontanato da questo tavolo.' });
     let pl = r.players.get(tok);
     if (pl && r.table.seats[pl.seat] && r.table.seats[pl.seat].token === tok) {
       if (msg.avatar) r.table.seats[pl.seat].avatar = cleanAvatar(msg.avatar);
@@ -413,7 +425,8 @@ io.on('connection', socket => {
     if (!room) return;
     const pl = room.players.get(token);
     if (!pl) return;
-    if (room.table.act(pl.seat, String(a && a.type), a && a.amount)) tick(room);
+    const p = room.table.seats[pl.seat];
+    if (room.table.act(pl.seat, String(a && a.type), a && a.amount)) { if (p) p.timeouts = 0; tick(room); }
   });
 
   socket.on('rebuy', () => {
@@ -441,6 +454,40 @@ io.on('connection', socket => {
     ack({ ok: true });
   });
 
+  // a fine mano chi ha giocato può mostrare le proprie carte (bluff o no)
+  socket.on('show', () => {
+    if (!room) return;
+    const pl = room.players.get(token), t = room.table;
+    const p = pl && t.seats[pl.seat];
+    if (!p || t.phase !== 'showdown' || !p.hole || p.hole.length !== 2 || p.showReq) return;
+    p.showReq = true;
+    t.addLog(`${p.name} mostra ${p.hole.join(' ')}`);
+    // un po' di tempo in più perché tutti vedano
+    if (room.timers.next) {
+      clearTimeout(room.timers.next);
+      room.timers.next = setTimeout(() => room.pendingReset ? resetGame(room) : startNext(room), FAST ? +(process.env.TEST_END_MS || 60) : 3500);
+    }
+    broadcast(room);
+  });
+
+  // l'organizzatore può allontanare un giocatore o uno spettatore: non potrà rientrare a questo tavolo
+  socket.on('kick', (name, ack) => {
+    if (typeof ack !== 'function') ack = () => {};
+    if (!isHost()) return ack({ ok: false, error: 'Solo l\'organizzatore può allontanare un giocatore.' });
+    const r = room;
+    const entry = [...r.players.entries()].find(([tok, p]) => p.name.toLowerCase() === String(name || '').toLowerCase());
+    if (!entry) return ack({ ok: false, error: 'Giocatore non trovato.' });
+    const [tok, pl] = entry;
+    if (tok === token) return ack({ ok: false, error: 'Non puoi allontanare te stesso.' });
+    if (pl.seat >= 0) r.table.removePlayer(pl.seat);
+    r.players.delete(tok);
+    (r.banned || (r.banned = new Set())).add(tok);
+    pl.sockets.forEach(id => { io.to(id).emit('kicked', { by: (r.players.get(token) || {}).name || 'L\'organizzatore' }); io.sockets.sockets.get(id)?.leave(r.code); });
+    sysMsg(r, `${pl.name} è stato allontanato dal tavolo dall'organizzatore.`);
+    ack({ ok: true });
+    tick(r);
+  });
+
   socket.on('newGame', () => {
     if (!isHost()) return;
     if (room.table.inProgress()) {
@@ -466,8 +513,9 @@ io.on('connection', socket => {
     const pl = room.players.get(token);
     const p = pl && room.table.seats[pl.seat];
     if (!p) return;
-    p.sitOutReq = !!v;
-    if (!v && !room.table.inProgress()) p.sittingOut = p.stack === 0;
+    p.sitOutReq = !!v; p.autoSitOut = false; p.timeouts = 0;
+    if (!v) { p.sitOut = false; if (!room.table.inProgress()) p.sittingOut = p.stack === 0; }
+    sysMsg(room, v ? `${p.name} è in sit-out: non riceve carte ma paga i bui.` : `${p.name} torna a giocare.`);
     broadcast(room);
     if (!v && room.started && room.table.phase === 'waiting') startNext(room);
   });

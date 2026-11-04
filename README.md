@@ -7,7 +7,8 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né ricariche;
 - **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **ricariche** a scelta (chi finisce le fiches senza ricarica resta come **spettatore**);
 - **valore della propria mano** sempre visibile e **preselezioni** Check / Check-Passa / Chiama;
-- per l'organizzatore: **Nuova partita** (fiches e bui ripartono da capo) e **Chiudi il tavolo**;
+- **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi è inattivo);
+- per l'organizzatore: **Nuova partita**, **Allontana un giocatore** e **Chiudi il tavolo**;
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
@@ -22,7 +23,8 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 
 - `Istruzioni-Android.pdf`, `Istruzioni-PC-Windows.pdf`, `Istruzioni-Mac.pdf`, `Istruzioni-iPhone.pdf`: per i giocatori, con installazione, avvisi di sicurezza e regole;
 - `Guida-Avvio-Server.pdf`: per avviare il server gratuito su Render;
-- `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata.
+- `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
+- `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
 ## Come si gioca
 
@@ -153,6 +155,8 @@ npm test          # collaudo del motore: valutazione mani e migliaia di mani sim
 node test-levels.js
 # tavolo veloce e spettatori (server avviato con FAST_TEST=1 TEST_MINUTE_MS=200):
 node test-fast.js
+# mostra le carte, sit-out, allontana (server con FAST_TEST=1 TEST_END_MS=500 TEST_TURN_S=1):
+node test-show-kick.js
 npm start         # server su http://localhost:3000
 ```
 

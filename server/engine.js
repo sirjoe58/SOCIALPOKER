@@ -78,6 +78,8 @@ class Table {
     this.handNo = 0;
     this.result = null;
     this.log = [];
+    this.dead = 0;          // bui pagati da chi è in sit-out (soldi morti nel piatto)
+    this.vDealer = -1;      // giro dei bui che comprende anche chi è in sit-out
   }
 
   // ---------- giocatori ----------
@@ -132,9 +134,21 @@ class Table {
     if (elig.length < 2) return false;
     this.seats.forEach(p => {
       if (!p) return;
-      Object.assign(p, { hole: [], bet: 0, total: 0, folded: true, allIn: false, acted: false, inHand: false, shown: null });
+      Object.assign(p, { hole: [], bet: 0, total: 0, folded: true, allIn: false, acted: false, inHand: false, shown: null, showReq: false, deadPaid: 0 });
     });
     elig.forEach(i => Object.assign(this.seats[i], { inHand: true, folded: false, startStack: this.seats[i].stack }));
+    // sit-out: niente carte, ma quando il giro dei bui passa da loro li pagano (soldi morti nel piatto)
+    this.dead = 0;
+    const seated = (p, j) => p && p.stack > 0 && !p.leaving && (p.inHand || p.sitOut);
+    this.vDealer = this.nextFrom(this.vDealer < 0 ? this.maxSeats - 1 : this.vDealer, seated);
+    const vSb = this.nextFrom(this.vDealer, seated), vBb = this.nextFrom(vSb, seated);
+    [[vSb, this.sb], [vBb, this.bb]].forEach(([i, amt], k) => {
+      const p = this.seats[i];
+      if (i < 0 || !p || p.inHand || !p.sitOut || (k === 1 && vBb === vSb)) return;
+      const a = Math.min(amt, p.stack);
+      p.stack -= a; p.deadPaid += a; this.dead += a;
+      this.addLog(`${p.name} (sit-out) paga il ${k ? 'big' : 'small'} blind di ${a}`);
+    });
     this.handNo++;
     this.dealer = this.nextFrom(this.dealer < 0 ? this.maxSeats - 1 : this.dealer, p => p.inHand);
     this.deck = newDeck();
@@ -178,7 +192,7 @@ class Table {
       minTo, maxTo, pot: this.potTotal(),
     };
   }
-  potTotal() { return this.seats.reduce((s, p) => s + (p ? p.total : 0), 0); }
+  potTotal() { return this.seats.reduce((s, p) => s + (p ? p.total : 0), 0) + (this.dead || 0); }
 
   act(seat, action, amount) {
     const L = this.legal(seat);
@@ -313,6 +327,7 @@ class Table {
       if (amt > 0) pots.push({ amount: amt, elig });
       prev = L;
     });
+    if (this.dead && pots.length) pots[0].amount += this.dead;      // i bui dei sit-out vanno nel piatto principale
     const out = [];
     pots.forEach(pot => {
       let best = null, winners = [];
@@ -336,7 +351,8 @@ class Table {
     this.toAct = -1;
     this.result = { pots, showdown };
     this.seats.forEach(p => { if (p) { p.bet = 0; p.total = 0; } });
-    this.deltas = this.seats.map(p => (p && p.inHand ? p.stack - p.startStack : null));
+    this.deltas = this.seats.map(p => (p && p.inHand ? p.stack - p.startStack : (p && p.deadPaid ? -p.deadPaid : null)));
+    this.dead = 0;
     this.seats.forEach((p, i) => {
       if (!p) return;
       if (p.leaving) this.seats[i] = null;

@@ -57,6 +57,7 @@ jobs:
         run: |
           npm ci
           npm run sync
+          export APP_VERSION=$(node -p "require('../desktop/package.json').version")
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -91,8 +92,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -la files
+          VER=$(node -p "require('./desktop/package.json').version")
           gh release delete ultima-versione --yes --cleanup-tag || true
           gh release create ultima-versione files/* \
-            --title "Ultima versione" \
-            --notes "Versione creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Mac: PokerTraAmici-Mac.dmg · Android: PokerTraAmici-Android.apk · iPhone: si installa da Safari (vedi istruzioni)." \
+            --title "Ultima versione $VER" \
+            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Mac: PokerTraAmici-Mac.dmg · Android: PokerTraAmici-Android.apk · iPhone: si installa da Safari (vedi istruzioni)." \
             --target ${{ github.sha }}

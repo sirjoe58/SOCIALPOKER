@@ -506,3 +506,20 @@ input.full { margin: 6px 0 12px; }
   .chat-ticker li:nth-last-child(n+3) { display: none; }
 }
 @media (orientation: portrait) { .table { height: min(64vh, 128vw, calc(100% - 132px)); } .room { padding-top: 18px; align-items: start; } .table { margin-top: 30px; } }
+
+/* sit-out, carte mostrate, allontana */
+.seat.waiting .st::after { content: none; }
+.seat.sitout .st::after { content: ' · sit-out'; color: #ffb36b; font-size: 11px; font-weight: 700; }
+.seat.sitout .ava, .seat.sitout .plate { opacity: .6; }
+.seat .showtag { font-size: 11px; font-weight: 800; color: #fff; background: #3c6fa8; border-radius: 8px; padding: 1px 6px; margin-top: 3px; display: inline-block; }
+.btn.act-show { background: linear-gradient(180deg, #4e8bd0, #2b5c96); box-shadow: 0 3px 0 #173a63, inset 0 1px 0 rgba(255,255,255,.3); grid-column: 1 / -1; }
+.kick-label { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.kick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.kick-list button { display: inline-flex; align-items: center; gap: 5px; background: rgba(0,0,0,.35); border: 1.5px solid #8a3a3e; color: #f4c2c4;
+  border-radius: 16px; padding: 3px 10px 3px 3px; font-size: 13px; font-weight: 600; }
+.kick-list img { width: 24px; height: 24px; }
+.sitout-note { display: block; color: #ffb36b; font-weight: 700; font-size: 12.5px; }
+
+@media (max-width: 480px) { .seat .shown .hn { display: none; } }
+
+.app-version { text-align: center; font-size: 12px; color: var(--muted); margin: 4px 0 0; }

@@ -40,7 +40,9 @@ for (let game = 0; game < 300; game++) {
   for (let i = 0; i < n; i++) t.addPlayer({ name: 'G' + i });
   let invested = t.seats.reduce((s, p) => s + (p ? p.stack : 0), 0);
   for (let h = 0; h < 60; h++) {
+    t.seats.forEach(p => { if (p) p.sitOut = p.stack > 0 && Math.random() < 0.15; if (p) p.sittingOut = p.stack === 0 || p.sitOut; });
     if (!t.startHand()) {
+      if (t.seats.some(p => p && p.sitOut)) { t.seats.forEach(p => { if (p) { p.sitOut = false; p.sittingOut = p.stack === 0; } }); continue; }
       // ricarica qualcuno per continuare
       const broke = t.seats.findIndex(p => p && p.stack === 0);
       if (broke < 0) break;
@@ -53,7 +55,7 @@ for (let game = 0; game < 300; game++) {
       else { assert(t.toAct >= 0, 'toAct valido'); assert(bot(t), 'azione legale'); }
       if (++guard > 500) throw new Error('mano infinita');
       // conservazione durante la mano
-      const tot = t.seats.reduce((s, p) => s + (p ? p.stack + p.total : 0), 0);
+      const tot = t.seats.reduce((s, p) => s + (p ? p.stack + p.total : 0), 0) + (t.dead || 0);
       assert.strictEqual(tot, invested, 'fiches conservate in mano');
     }
     assert.strictEqual(t.phase, 'showdown');
