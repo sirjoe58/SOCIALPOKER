@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#2b1c14">
+<meta name="theme-color" content="#14100c">
 <title>Poker tra Amici</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -18,6 +18,7 @@
 
 <!-- ============ HOME ============ -->
 <section id="home" class="screen">
+  <button id="homeLook" class="icon-btn corner" type="button" aria-label="Aspetto e suoni">🎨</button>
   <div class="home-inner">
     <div class="brand">
       <div class="brand-cards" aria-hidden="true">
@@ -74,6 +75,7 @@
     </div>
     <p id="homeErr" class="err" role="alert"></p>
     <p id="iosTip" class="ios-tip" hidden>Su iPhone puoi installarlo come un'app: tocca <b>Condividi</b> in Safari e poi <b>Aggiungi alla schermata Home</b>.</p>
+    <p class="motto"><b>SOCIALPOKER</b> · Il coro canta anche d'inverno</p>
   </div>
 </section>
 
@@ -82,31 +84,39 @@
   <header class="topbar">
     <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
     <div class="topinfo"><b id="tCode"></b><span id="tBlinds"></span></div>
-    <button id="chatBtn" class="icon-btn" aria-label="Chat">💬<span id="unread" hidden></span></button>
+    <div class="top-right">
+      <button id="soundBtn" class="icon-btn" aria-label="Suoni">🔊</button>
+      <button id="lookBtn" class="icon-btn" aria-label="Aspetto">🎨</button>
+    </div>
   </header>
 
-  <div class="room">
-    <div class="lamp" aria-hidden="true"></div>
-    <div id="felt" class="felt">
-      <div class="felt-center">
-        <div id="lobby" class="lobby" hidden>
-          <p class="lobby-label">Codice del tavolo</p>
-          <p id="bigCode" class="big-code"></p>
-          <button id="inviteBtn" class="btn brass">Invita amici</button>
-          <button id="startBtn" class="btn ghost" hidden>Inizia la partita</button>
-          <p id="lobbyHint" class="hint"></p>
+  <div id="room" class="room">
+    <div id="table" class="table">
+      <div class="felt">
+        <div class="felt-print" aria-hidden="true">
+          <span class="fp-name">SOCIALPOKER</span>
+          <span class="fp-motto">Il coro canta anche d'inverno</span>
         </div>
-        <div id="boardWrap" class="board-wrap">
-          <div id="pot" class="pot"></div>
-          <div id="board" class="board"></div>
-          <div id="result" class="result"></div>
+        <div class="felt-center">
+          <div id="lobby" class="lobby" hidden>
+            <p class="lobby-label">Codice del tavolo</p>
+            <p id="bigCode" class="big-code"></p>
+            <button id="inviteBtn" class="btn brass">Invita amici</button>
+            <button id="startBtn" class="btn ghost" hidden>Inizia la partita</button>
+            <p id="lobbyHint" class="hint"></p>
+          </div>
+          <div id="boardWrap" class="board-wrap">
+            <div id="pot" class="pot"></div>
+            <div id="board" class="board"></div>
+            <div id="result" class="result"></div>
+          </div>
         </div>
       </div>
-      <div id="seats"></div>
+      <div id="seats" class="seats"></div>
     </div>
   </div>
 
-  <footer class="me">
+  <footer id="me" class="me">
     <div id="myCards" class="my-cards"></div>
     <div id="myInfo" class="my-info"></div>
     <div id="actions" class="actions"></div>
@@ -120,19 +130,23 @@
       <div class="raise-go"><button id="raiseCancel" class="btn ghost">Annulla</button><button id="raiseOk" class="btn brass"></button></div>
     </div>
   </footer>
-</section>
 
-<!-- ============ CHAT ============ -->
-<aside id="chat" class="sheet chat" hidden>
-  <div class="sheet-head"><h2>Chat del tavolo</h2><button class="icon-btn close" data-close="chat" aria-label="Chiudi">✕</button></div>
-  <ol id="chatList" class="chat-list"></ol>
-  <div class="quick">
-    <button>Bella mano! 👏</button><button>Dai, muoviti 😄</button><button>Che fortuna…</button>
-    <button>Ciao a tutti 👋</button><button>Ultima mano e vado</button>
+  <!-- chat in basso a sinistra -->
+  <div id="chatDock" class="chat-dock">
+    <div id="chatPanel" class="chat-panel" hidden>
+      <div class="chat-head"><b>Chat del tavolo</b><button id="chatClose" class="icon-btn small" aria-label="Chiudi chat">✕</button></div>
+      <ol id="chatList" class="chat-list"></ol>
+      <div class="quick">
+        <button>Bella mano! 👏</button><button>Dai, muoviti 😄</button><button>Che fortuna…</button>
+        <button>Ciao a tutti 👋</button><button>Il coro canta! 🎶</button><button>Ultima mano e vado</button>
+      </div>
+      <div class="emoji"><button>😂</button><button>😎</button><button>😱</button><button>🤔</button><button>🍀</button><button>🔥</button><button>💸</button><button>🙈</button><button>🎶</button></div>
+      <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio" autocomplete="off"><button class="btn brass">Invia</button></form>
+    </div>
+    <ol id="chatTicker" class="chat-ticker" aria-live="polite"></ol>
+    <button id="chatBtn" class="chat-btn" aria-label="Apri la chat">💬<span id="unread" hidden></span></button>
   </div>
-  <div class="emoji"><button>😂</button><button>😎</button><button>😱</button><button>🤔</button><button>🍀</button><button>🔥</button><button>💸</button><button>🙈</button></div>
-  <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio"><button class="btn brass">Invia</button></form>
-</aside>
+</section>
 
 <!-- ============ MENU ============ -->
 <aside id="menu" class="sheet menu" hidden>
@@ -146,9 +160,34 @@
   <div class="menu-actions">
     <button id="menuInvite" class="btn ghost wide">Invita amici</button>
     <button id="menuAvatar" class="btn ghost wide">Cambia avatar</button>
+    <button id="menuLook" class="btn ghost wide">Aspetto e suoni</button>
     <button id="rebuyBtn" class="btn ghost wide">Ricarica fiches</button>
     <button id="sitBtn" class="btn ghost wide">Salta le prossime mani</button>
     <button id="leaveBtn" class="btn danger wide">Esci dal tavolo</button>
+  </div>
+</aside>
+
+<!-- ============ AVATAR ============ -->
+<aside id="avatarSheet" class="sheet avatars" hidden>
+  <div class="sheet-head"><h2>Scegli il tuo avatar</h2><button class="icon-btn close" data-close="avatarSheet" aria-label="Chiudi">✕</button></div>
+  <label class="upload btn ghost wide">📷 Usa una tua foto<input id="avatarFile" type="file" accept="image/*" hidden></label>
+  <p id="uploadMsg" class="hint"></p>
+  <div id="avatarGrid" class="avatar-grid"></div>
+  <p class="credits">Avatar realizzati con DiceBear: ToonHead (Johan Melin), Big Smile (Ashley Seo), Adventurer (Lisa Wischofsky), Big Ears (The Visual Team), Fun Emoji (Davis Uche), licenza CC BY 4.0; Avataaars (Pablo Stanley).</p>
+</aside>
+
+<!-- ============ ASPETTO ============ -->
+<aside id="lookSheet" class="sheet" hidden>
+  <div class="sheet-head"><h2>Aspetto e suoni</h2><button class="icon-btn close" data-close="lookSheet" aria-label="Chiudi">✕</button></div>
+  <h3>Colore del tavolo</h3>
+  <div id="feltSwatches" class="swatches"></div>
+  <h3>Ambiente</h3>
+  <div id="envSwatches" class="swatches env"></div>
+  <h3>Suoni</h3>
+  <div class="sound-row">
+    <button id="soundToggle" class="btn ghost">Suoni attivi</button>
+    <input id="soundVol" type="range" min="0" max="100" aria-label="Volume">
+    <button id="soundTest" class="btn ghost">Prova</button>
   </div>
 </aside>
 
@@ -157,13 +196,9 @@
   <div class="sheet-head"><h2>Classifica generale</h2><button class="icon-btn close" data-close="boardSheet" aria-label="Chiudi">✕</button></div>
   <ol id="globalBoard" class="board-list"></ol>
 </aside>
-<aside id="avatarSheet" class="sheet avatars" hidden>
-  <div class="sheet-head"><h2>Scegli il tuo avatar</h2><button class="icon-btn close" data-close="avatarSheet" aria-label="Chiudi">✕</button></div>
-  <div id="avatarGrid" class="avatar-grid"></div>
-</aside>
 <aside id="serverSheet" class="sheet" hidden>
   <div class="sheet-head"><h2>Indirizzo server</h2><button class="icon-btn close" data-close="serverSheet" aria-label="Chiudi">✕</button></div>
-  <p class="hint">L'indirizzo del server di gioco, per esempio https://poker-amici.onrender.com. Deve essere lo stesso per tutti gli amici.</p>
+  <p class="hint">L'indirizzo del server di gioco, per esempio https://socialpoker.onrender.com. Deve essere lo stesso per tutti gli amici.</p>
   <input id="serverUrl" class="full" spellcheck="false">
   <button id="serverSave" class="btn brass wide">Salva</button>
 </aside>
@@ -173,6 +208,7 @@
 
 <script src="config.js"></script>
 <script src="vendor/socket.io.min.js"></script>
+<script src="sounds.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

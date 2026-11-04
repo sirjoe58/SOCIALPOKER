@@ -6,3 +6,4 @@ mobile/android/app/build/
 mobile/android/.gradle/
 mobile/android/build/
 server/data/
+node_modules

@@ -344,7 +344,7 @@ class Table {
     });
   }
 
-  addLog(s) { this.log.push(s); if (this.log.length > 60) this.log.shift(); }
+  addLog(s) { this.log.push(s); this.logSeq = (this.logSeq || 0) + 1; if (this.log.length > 60) this.log.shift(); }
 }
 
 module.exports = { Table, best7, eval5, cmp, newDeck, HAND_NAMES };

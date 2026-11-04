@@ -1,0 +1,34 @@
+const { createAvatar } = require('@dicebear/core');
+const c = require('@dicebear/collection');
+const fs = require('fs');
+const out = process.argv[2];
+fs.mkdirSync(out, { recursive: true });
+const bg = ['e8c879', 'f2d4b8', 'c9e4de', 'd6cdea', 'f6c9c9', 'cfe3f5', 'e0e8c8', 'f4e3c1', 'b9d7c8', 'ecd2e6'];
+const plan = [
+  ['toonHead', 25, 'ToonHead — Johan Melin — CC BY 4.0 (https://www.figma.com/community/file/1182826563232766593)'],
+  ['bigSmile', 20, 'Big Smile — Ashley Seo — CC BY 4.0 (https://www.figma.com/community/file/881358461963645496)'],
+  ['adventurer', 20, 'Adventurer — Lisa Wischofsky — CC BY 4.0 (https://www.figma.com/community/file/1184595184137881796)'],
+  ['avataaars', 20, 'Avataaars — Pablo Stanley — Free for personal and commercial use (https://avataaars.com)'],
+  ['bigEars', 15, 'Big Ears — The Visual Team — CC BY 4.0 (https://www.figma.com/community/file/986078800058673824)'],
+  ['funEmoji', 20, 'Fun Emoji — Davis Uche — CC BY 4.0 (https://www.figma.com/community/file/968125295144990435)'],
+];
+const seeds = ['Asso','Re','Regina','Fante','Jolly','Bluff','Fiche','Flop','Turn','River','Piatto','Colore','Scala','Full','Tris','Poker','Cuori','Picche','Fiori','Quadri',
+  'Bui','Mazziere','Kicker','Showdown','Allin','Rilancio','Check','Chiama','Passa','Banco','Tavolo','Panno','Ottone','Noce','Lampada','Sigaro','Cappello','Occhiali','Baffo','Sorriso'];
+let n = 0; const credits = [];
+for (const [style, count, credit] of plan) {
+  credits.push(credit);
+  for (let i = 0; i < count; i++) {
+    n++;
+    const svg = createAvatar(c[style], {
+      seed: seeds[(i * 7 + n) % seeds.length] + '-' + style + '-' + i,
+      backgroundColor: [bg[n % bg.length]], backgroundType: ['solid'], radius: 50,
+      ...(style === 'funEmoji' ? { mouth: ['lilSmile', 'cute', 'wideSmile', 'smileTeeth', 'smileLol', 'tongueOut', 'kissHeart', 'shy'],
+        eyes: ['cute', 'wink', 'wink2', 'glasses', 'love', 'stars', 'shades', 'closed'] } : {}),
+      ...(style === 'avataaars' ? { mouth: ['default', 'smile', 'twinkle', 'serious', 'tongue'],
+        eyes: ['default', 'happy', 'wink', 'squint', 'side', 'hearts'], eyebrows: ['default', 'defaultNatural', 'raisedExcited', 'upDown'] } : {}),
+    }).toString();
+    fs.writeFileSync(`${out}/${String(n).padStart(3, '0')}.svg`, svg);
+  }
+}
+fs.writeFileSync(`${out}/CREDITI.txt`, 'Avatar generati con DiceBear (https://dicebear.com)\n' + credits.join('\n') + '\n');
+console.log(n, 'avatar');

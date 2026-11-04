@@ -20,13 +20,34 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 // ---------- classifica persistente ----------
 let stats = {};                    // chiave: nome in minuscolo
-let statsReady = store.load().then(d => { stats = Object.assign(d || {}, stats); });
-let statsDirty = false;
+let customAvatars = {};            // foto caricate: id -> data URL JPEG/PNG
+let statsReady = store.load().then(d => {
+  stats = Object.assign((d && d.stats) || {}, stats);
+  customAvatars = Object.assign((d && d.avatars) || {}, customAvatars);
+});
+let statsDirty = false, avatarsDirty = false;
 setInterval(() => {
-  if (!statsDirty) return;
-  statsDirty = false;
-  store.save(stats);
+  if (!statsDirty && !avatarsDirty) return;
+  const av = avatarsDirty;
+  statsDirty = false; avatarsDirty = false;
+  store.save(stats, customAvatars, av).then(ok => { if (!ok) { statsDirty = true; if (av) avatarsDirty = true; } });
 }, 8000);
+const MAX_CUSTOM = 150, MAX_AV_BYTES = 60000;
+function addCustomAvatar(dataUrl) {
+  if (typeof dataUrl !== 'string' || dataUrl.length > MAX_AV_BYTES) return null;
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return null;
+  const id = crypto.createHash('sha1').update(dataUrl).digest('hex').slice(0, 12);
+  if (!customAvatars[id]) {
+    customAvatars[id] = dataUrl;
+    const keys = Object.keys(customAvatars);
+    if (keys.length > MAX_CUSTOM) {            // tiene solo le foto ancora usate da qualcuno, poi le più recenti
+      const used = new Set(Object.values(stats).map(s => String(s.avatar)));
+      for (const k of keys) if (Object.keys(customAvatars).length > MAX_CUSTOM && !used.has('c' + k) && k !== id) delete customAvatars[k];
+    }
+    avatarsDirty = true;
+  }
+  return 'c' + id;
+}
 function leaderboard() {
   return Object.values(stats).filter(s => s.mani > 0)
     .sort((a, b) => b.saldo - a.saldo || b.vinte - a.vinte)
@@ -44,12 +65,19 @@ function touchPlayer(name, avatar) {
   s.ultimo = Date.now();
   statsDirty = true;
 }
-const cleanAvatar = a => clampInt(a, 1, AVATARS, 1);
+const cleanAvatar = a => (typeof a === 'string' && /^c[0-9a-f]{12}$/.test(a) && customAvatars[a.slice(1)]) ? a : clampInt(a, 1, AVATARS, 1);
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
 app.get('/health', (_, res) => res.send('ok'));
 app.get('/api/classifica', async (_, res) => { await statsReady; res.json(leaderboard()); });
 app.get('/api/giocatori', async (_, res) => { await statsReady; res.json(knownPlayers()); });
+app.get('/avatar/:id', (req, res) => {
+  const d = customAvatars[String(req.params.id).replace(/\.\w+$/, '')];
+  if (!d) return res.status(404).end();
+  const [, mime, b64] = d.match(/^data:([^;]+);base64,(.*)$/);
+  res.set('Content-Type', mime).set('Cache-Control', 'public, max-age=31536000, immutable').set('Access-Control-Allow-Origin', '*');
+  res.send(Buffer.from(b64, 'base64'));
+});
 
 // ---------- tavoli ----------
 const rooms = new Map();
@@ -108,7 +136,7 @@ function stateFor(room, token) {
     sb: t.sb, bb: t.bb, startStack: t.startStack, maxSeats: t.maxSeats,
     seats, legal: mySeat >= 0 ? t.legal(mySeat) : null,
     result: t.phase === 'showdown' ? t.result : null,
-    log: t.log.slice(-14),
+    log: t.log.slice(-14), logSeq: t.logSeq || 0,
   };
 }
 
@@ -293,6 +321,12 @@ io.on('connection', socket => {
     if (!v && !room.table.inProgress()) p.sittingOut = p.stack === 0;
     broadcast(room);
     if (!v && room.started && room.table.phase === 'waiting') startNext(room);
+  });
+
+  socket.on('uploadAvatar', (data, ack) => {
+    if (typeof ack !== 'function') return;
+    const id = addCustomAvatar(data);
+    ack(id ? { ok: true, avatar: id } : { ok: false, error: 'Immagine non valida o troppo grande.' });
   });
 
   socket.on('avatar', a => {
