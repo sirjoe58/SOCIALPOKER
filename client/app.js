@@ -34,6 +34,12 @@
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
+    tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
+    spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
+    cielo: ['Cielo', 'radial-gradient(ellipse 30% 9% at 20% 18%, rgba(255,255,255,.9), transparent 70%), radial-gradient(ellipse 35% 10% at 78% 30%, rgba(255,255,255,.8), transparent 70%), linear-gradient(180deg, #4aa8f0 0%, #8fd0ff 55%, #d6f0ff 100%)'],
+    giardino: ['Giardino', 'radial-gradient(circle at 15% 85%, #ffd6e7 0 5px, transparent 6px) 0 0/90px 90px, radial-gradient(circle at 60% 40%, #fff3a6 0 4px, transparent 5px) 0 0/110px 110px, linear-gradient(180deg, #9be08f 0%, #5fb85d 60%, #3f8f45 100%)'],
+    festa: ['Festa', 'radial-gradient(circle at 20% 30%, #ffd166 0 5px, transparent 6px) 0 0/120px 120px, radial-gradient(circle at 70% 60%, #ef476f 0 4px, transparent 5px) 0 0/140px 140px, radial-gradient(circle at 40% 80%, #06d6a0 0 4px, transparent 5px) 0 0/100px 100px, radial-gradient(circle at 85% 15%, #4cc9f0 0 4px, transparent 5px) 0 0/130px 130px, linear-gradient(160deg, #3a2a9e 0%, #7b3fe4 50%, #d64fa8 100%)'],
+    lilla: ['Lilla', 'linear-gradient(160deg, #f3d9ff 0%, #c9a7f2 50%, #8f7ad6 100%)'],
     lounge: ['Sala lounge', 'radial-gradient(ellipse 90% 70% at 50% 40%, #3a2a1f 0%, #1a120c 60%, #0b0806 100%)'],
     notte: ['Notte blu', 'radial-gradient(ellipse 90% 70% at 50% 35%, #1c2a4a 0%, #0c1426 55%, #05080f 100%), radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 1.5px) 0 0/90px 90px'],
     legno: ['Legno', 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,.65) 100%), repeating-linear-gradient(90deg, #5a3a22 0 38px, #4e321d 38px 40px, #634127 40px 78px, #4a2f1b 78px 80px)'],
@@ -41,9 +47,9 @@
     grafite: ['Grafite', 'radial-gradient(ellipse 85% 65% at 50% 40%, #33363b 0%, #1a1c1f 60%, #0b0c0d 100%)'],
     smeraldo: ['Smeraldo', 'radial-gradient(ellipse 85% 65% at 50% 40%, #1d4a3c 0%, #0d2620 60%, #05110e 100%)'],
   };
-  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'lounge');
+  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'tramonto');
   function applyTheme() {
-    const f = FELTS[felt] || FELTS.verde, e = ENVS[env] || ENVS.lounge;
+    const f = FELTS[felt] || FELTS.verde, e = ENVS[env] || ENVS.tramonto;
     const r = document.documentElement.style;
     r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.setProperty('--env', e[1]);
     document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
@@ -227,7 +233,7 @@
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
-        levelMinutes: +$('setLevel').value, closeBB: 100 },
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
@@ -300,6 +306,63 @@
       }
     });
     if (S.handNo !== prevHand) prevHand = S.handNo;
+  }
+
+  // ---------- valore della mano (le tue carte + quelle in tavola) ----------
+  const RV = c => '23456789TJQKA'.indexOf(c[0]) + 2;
+  const PL = { 14: 'Assi', 13: 'Re', 12: 'Donne', 11: 'Fanti' }, SG = { 14: 'Asso', 13: 'Re', 12: 'Donna', 11: 'Fante' };
+  const pl = v => PL[v] || String(v), sg = v => SG[v] || String(v);
+  function score5(cards) {
+    const v = cards.map(RV).sort((a, b) => b - a);
+    const flush = cards.length === 5 && cards.every(c => c[1] === cards[0][1]);
+    const u = [...new Set(v)];
+    let st = 0;
+    if (cards.length === 5 && u.length === 5) { if (v[0] - v[4] === 4) st = v[0]; else if (v[0] === 14 && v[1] === 5) st = 5; }
+    const cnt = {}; v.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+    const g = Object.entries(cnt).map(([r, n]) => [n, +r]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    const by = g.map(x => x[1]);
+    if (st && flush) return [8, st];
+    if (g[0][0] === 4) return [7, ...by];
+    if (g[0][0] === 3 && g[1] && g[1][0] >= 2) return [6, ...by];
+    if (flush) return [5, ...v];
+    if (st) return [4, st];
+    if (g[0][0] === 3) return [3, ...by];
+    if (g[0][0] === 2 && g[1] && g[1][0] === 2) return [2, ...by];
+    if (g[0][0] === 2) return [1, ...by];
+    return [0, ...v];
+  }
+  const cmpS = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  function bestHand(cards) {
+    if (cards.length <= 5) return score5(cards);
+    let best = null;
+    const n = cards.length, k = n - 5;
+    const idx = [...Array(n).keys()];
+    const combos = k === 1 ? idx.map(i => [i]) : idx.flatMap(i => idx.filter(j => j > i).map(j => [i, j]));
+    combos.forEach(ex => { const s = score5(cards.filter((_, i) => !ex.includes(i))); if (!best || cmpS(s, best) > 0) best = s; });
+    return best;
+  }
+  function handName(cards) {
+    if (!cards || cards.length < 2 || cards.includes('??')) return '';
+    const s = bestHand(cards);
+    switch (s[0]) {
+      case 8: return s[1] === 14 ? 'Scala reale!' : `Scala colore al ${sg(s[1])}`;
+      case 7: return `Poker di ${pl(s[1])}`;
+      case 6: return `Full di ${pl(s[1])} e ${pl(s[2])}`;
+      case 5: return `Colore al ${sg(s[1])}`;
+      case 4: return `Scala al ${sg(s[1])}`;
+      case 3: return `Tris di ${pl(s[1])}`;
+      case 2: return `Doppia coppia, ${pl(s[1])} e ${pl(s[2])}`;
+      case 1: return `Coppia di ${pl(s[1])}`;
+      default: {
+        // con le sole due carte: segnala se sono dello stesso seme o vicine
+        if (cards.length === 2) {
+          const suited = cards[0][1] === cards[1][1];
+          const gap = Math.abs(RV(cards[0]) - RV(cards[1]));
+          return `${sg(s[1])} alto` + (suited ? ', stesso seme' : '') + (gap === 1 || (gap === 12) ? ', in scala' : '');
+        }
+        return `Carta alta: ${sg(s[1])}`;
+      }
+    }
   }
 
   // ---------- rendering ----------
@@ -389,7 +452,8 @@
     const pos = occ.indexOf(i), mine = S.you >= 0 ? occ.indexOf(S.you) : 0;
     const rel = ((pos - mine) % n + n) % n;
     const a = Math.PI / 2 + rel * 2 * Math.PI / n;
-    return { x: g.cx + g.rx * k * Math.cos(a), y: g.cy + g.ry * k * Math.sin(a) };
+    const e = 2 / 3.2, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
+    return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
   let resultShown = 0;
   function renderSeats() {
@@ -429,7 +493,9 @@
       if (i !== S.you && p.cards.length) {
         const D = (compact ? (small ? 46 : 60) : (small ? 54 : 72));
         const c = document.createElement('div'); c.className = 'seat-cards';
-        c.style.left = pos.x + dx * D * 1.15 + 'px'; c.style.top = pos.y + dy * D + 'px';
+        if (small && Math.abs(dx) > 0.8) {          // telefono: chi siede ai lati ha le carte sotto la targhetta, lontane dal centro
+          c.style.left = pos.x + dx * 18 + 'px'; c.style.top = pos.y + (compact ? 44 : 54) + 'px';
+        } else { c.style.left = pos.x + dx * D * 1.15 + 'px'; c.style.top = pos.y + dy * D + 'px'; }
         p.cards.forEach(cc => c.appendChild(cardEl(cc)));
         wrap.appendChild(c);
       }
@@ -463,9 +529,16 @@
     if (!me) info.innerHTML = '<b>Spettatore</b>';
     else {
       const net = me.net;
-      info.innerHTML = `<b>${fmt(me.stack)}</b>` + (me.shown ? `<span class="made">${me.shown.name}</span> · ` : '') + `${net >= 0 ? '+' : ''}${fmt(net)} nella serata`;
+      const hv = me.cards.length && !me.folded ? handName(me.cards.concat(S.board)) : '';
+      info.innerHTML = `<b>${fmt(me.stack)}</b>` + (hv ? `<span class="made">${hv}</span>` : '') +
+        `<span class="net">${net >= 0 ? '+' : ''}${fmt(net)} nella serata</span>`;
+      const so = document.createElement('button'); so.type = 'button';
+      so.className = 'sitout' + (me.sitOut || me.sittingOut ? ' on' : '');
+      so.textContent = me.sitOut || (me.sittingOut && me.stack > 0) ? '▶ Torna a giocare' : '⏸ Salta le prossime mani';
+      so.onclick = () => { socket.emit('sitout', !(me.sitOut || me.sittingOut)); Sfx.click(); };
+      if (me.stack > 0) info.appendChild(so);
     }
-    const act = $('actions'); act.innerHTML = '';
+    const act = $('actions'); act.innerHTML = ''; act.classList.remove('pre-mode');
     const L = S.legal, myTurn = !!L;
     if (myTurn && !prevTurn) { try { navigator.vibrate && navigator.vibrate(120); } catch {} Sfx.turn(); }
     prevTurn = myTurn;
@@ -480,11 +553,22 @@
       act.appendChild(b); return layoutFooter();
     }
     if (!myTurn) {
+      const inPlay = me.inHand && !me.folded && !me.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase);
+      if (inPlay) { act.classList.add('pre-mode'); renderPre(act, me); return layoutFooter(); }
       let msg = '';
-      if (S.started && me.sittingOut) msg = 'Rientri alla prossima mano.';
+      if (S.started && me.sitOut) msg = 'Salterai le prossime mani.';
+      else if (S.started && me.sittingOut) msg = 'Rientri alla prossima mano.';
       else if (S.started && S.toAct >= 0 && S.seats[S.toAct]) msg = `Tocca a ${S.seats[S.toAct].name}`;
       act.appendChild(waitEl(msg)); return layoutFooter();
     }
+    // è il mio turno: se avevo preselezionato una mossa, la eseguo
+    if (pre && pre.hand === S.handNo) {
+      const p = pre; pre = null;
+      if (p.type === 'checkfold') return setTimeout(() => send(L.canCheck ? 'check' : 'fold'), 250);
+      if (p.type === 'check' && L.canCheck) return setTimeout(() => send('check'), 250);
+      if (p.type === 'call' && !L.canCheck && L.toCall === p.amount) return setTimeout(() => send('call'), 250);
+    }
+    pre = null;
     act.appendChild(btn('Passa', 'act-fold', () => send('fold')));
     act.appendChild(L.canCheck ? btn('Check', 'act-call', () => send('check'))
       : btn(L.toCall >= me.stack ? `All-in ${fmt(L.toCall)}` : `Chiama ${fmt(L.toCall)}`, 'act-call', () => send('call')));
@@ -492,6 +576,26 @@
     layoutFooter();
   }
   const waitEl = t => { const d = document.createElement('div'); d.className = 'wait'; d.textContent = t; return d; };
+  // preselezioni: si scelgono prima del proprio turno e partono da sole
+  let pre = null;
+  function renderPre(act, me) {
+    const toCall = Math.min((S.currentBet || 0) - me.bet, me.stack);
+    if (pre && pre.hand !== S.handNo) pre = null;
+    if (pre && pre.type === 'check' && toCall > 0) pre = null;          // qualcuno ha puntato: annullo
+    if (pre && pre.type === 'call' && pre.amount !== toCall) pre = null; // la puntata è cambiata: annullo
+    const opt = (type, label, amount) => {
+      const on = pre && pre.type === type;
+      const b = btn((on ? '☑ ' : '☐ ') + label, 'pre' + (on ? ' on' : ''), () => {
+        pre = on ? null : { type, amount, hand: S.handNo }; Sfx.click(); renderMe();
+      });
+      act.appendChild(b);
+    };
+    opt('checkfold', 'Check/Passa');
+    if (toCall <= 0) opt('check', 'Check');
+    else opt('call', (toCall >= me.stack ? 'All-in ' : 'Chiama ') + fmt(toCall), toCall);
+    const who = S.toAct >= 0 && S.seats[S.toAct] ? `Tocca a ${S.seats[S.toAct].name}` : '';
+    const w = waitEl(who); w.classList.add('small'); act.appendChild(w);
+  }
   function btn(t, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; return b; }
   const send = (type, amount) => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); socket.emit('action', { type, amount }); };
   function layoutFooter() { document.documentElement.style.setProperty('--footer-h', $('me').offsetHeight + 'px'); }

@@ -161,7 +161,7 @@ function stateFor(room, token) {
     }
     return {
       name: p.name, avatar: p.avatar || 1, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
-      inHand: p.inHand, sittingOut: p.sittingOut, cards,
+      inHand: p.inHand, sittingOut: p.sittingOut, sitOut: !!p.sitOutReq, cards,
       connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
       shown: reveal && !p.folded && p.shown ? p.shown : null,
       net: p.stack - p.buyins * t.startStack, buyins: p.buyins,
