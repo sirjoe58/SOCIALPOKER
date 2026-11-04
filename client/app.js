@@ -442,6 +442,7 @@
     if (myTurn && !prevTurn) { try { navigator.vibrate && navigator.vibrate(120); } catch {} Sfx.turn(); }
     prevTurn = myTurn;
     if (!myTurn) $('raisePanel').hidden = true;
+    $('me').classList.toggle('raising', !$('raisePanel').hidden);
     if (!$('raisePanel').hidden) { act.hidden = true; layoutFooter(); return; }
     act.hidden = false;
     if (!me) { act.appendChild(waitEl('Stai guardando la partita.')); return layoutFooter(); }
@@ -463,7 +464,7 @@
   }
   const waitEl = t => { const d = document.createElement('div'); d.className = 'wait'; d.textContent = t; return d; };
   function btn(t, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; return b; }
-  const send = (type, amount) => { $('raisePanel').hidden = true; socket.emit('action', { type, amount }); };
+  const send = (type, amount) => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); socket.emit('action', { type, amount }); };
   function layoutFooter() { document.documentElement.style.setProperty('--footer-h', $('me').offsetHeight + 'px'); }
   window.addEventListener('resize', () => { layoutFooter(); if (S) renderSeats(); });
 
@@ -474,6 +475,9 @@
     range.min = L.minTo; range.max = L.maxTo; range.value = L.minTo;
     $('raiseLabel').textContent = S.currentBet ? 'Rilancia a' : 'Punta';
     $('raisePanel').hidden = false; $('actions').hidden = true;
+    const rc = $('raiseCards'); rc.innerHTML = '';
+    const me = S.seats[S.you]; if (me) me.cards.forEach(c => rc.appendChild(cardEl(c)));
+    $('me').classList.add('raising');
     updRaise(); layoutFooter(); Sfx.click();
   }
   function updRaise() {
@@ -488,7 +492,7 @@
     const target = { min: L.minTo, half: S.currentBet + Math.round(potAfterCall / 2), pot: S.currentBet + potAfterCall, all: L.maxTo }[b.dataset.p];
     range.value = Math.max(L.minTo, Math.min(L.maxTo, target || me.bet)); updRaise(); Sfx.click();
   }));
-  $('raiseCancel').addEventListener('click', () => { $('raisePanel').hidden = true; render(); });
+  $('raiseCancel').addEventListener('click', () => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); render(); });
   $('raiseOk').addEventListener('click', () => send('raise', +range.value));
 
   // ---------- anello del tempo e scritte che scadono ----------

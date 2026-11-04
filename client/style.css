@@ -379,3 +379,12 @@ input.full { margin: 6px 0 12px; }
 }
 .conn { position: fixed; left: 0; right: 0; top: 0; z-index: 40; background: #8a2a31; text-align: center; padding: calc(6px + var(--safe-t)) 6px 6px; font-size: 13px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .card.deal, .bubble, .badge, .chat-ticker li, .seat.winner .plate, .gain { animation: none; } }
+
+/* durante il rilancio, sui telefoni le mie carte passano dentro il pannello */
+.raise-cards { display: none; gap: 3px; margin-right: 8px; }
+.raise-cards .card { width: 30px; height: 42px; font-size: 14px; border-radius: 4px; } .raise-cards .card i { font-size: 12px; }
+.raise-top { align-items: center; } .raise-top #raiseLabel { flex: 1; }
+@media not ((orientation: landscape) and (min-width: 800px)) {
+  .me.raising .my-cards, .me.raising .my-info { display: none; }
+  .me.raising .raise-cards { display: inline-flex; }
+}

@@ -7,7 +7,10 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
-- chat con frasi rapide ed emoji.
+- grafica da sala da poker: tavolo con sponda imbottita e bordo in legno, scritta **SOCIALPOKER – Il coro canta anche d'inverno** sul panno;
+- 8 colori del tavolo e 6 ambienti a scelta, effetti sonori in stile cartone animato;
+- avatar cartoon o foto personale;
+- chat in basso a sinistra che si richiude da sola dopo l'invio, con frasi rapide ed emoji.
 
 ## Guide in PDF
 
