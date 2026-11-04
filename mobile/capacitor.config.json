@@ -1,0 +1,6 @@
+{
+  "appId": "it.sirjoe.pokertraamici",
+  "appName": "Poker tra Amici",
+  "webDir": "www",
+  "android": { "backgroundColor": "#2b1c14" }
+}

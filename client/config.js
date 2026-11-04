@@ -1,0 +1,4 @@
+// Indirizzo del server usato dalle app Windows e Android.
+// Dopo aver pubblicato il server, scrivi qui il suo indirizzo e ricostruisci le app.
+// (Ogni utente può comunque cambiarlo dalla schermata iniziale: "Indirizzo server".)
+window.DEFAULT_SERVER = 'https://socialpoker.onrender.com';

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#2b1c14">
+<title>Poker tra Amici</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Poker">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section id="home" class="screen">
+  <div class="home-inner">
+    <div class="brand">
+      <div class="brand-cards" aria-hidden="true">
+        <span class="mini-card red">A<i>♥</i></span><span class="mini-card">A<i>♠</i></span>
+      </div>
+      <h1>Poker tra Amici</h1>
+      <p class="tag">Texas Hold'em con fiches finte, solo su invito.</p>
+    </div>
+
+    <label class="field">
+      <span>Il tuo nome</span>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Come ti vedono gli altri">
+    </label>
+
+    <div class="home-actions">
+      <form id="joinForm" class="join">
+        <label class="field">
+          <span>Hai un codice d'invito?</span>
+          <div class="row">
+            <input id="code" maxlength="6" placeholder="ABC123" autocapitalize="characters" spellcheck="false">
+            <button class="btn brass" type="submit">Entra</button>
+          </div>
+        </label>
+      </form>
+
+      <div class="or">oppure</div>
+
+      <details id="createBox" class="create">
+        <summary class="btn ghost">Crea un nuovo tavolo</summary>
+        <div class="create-body">
+          <label class="field small"><span>Fiches iniziali</span>
+            <select id="setStack"><option>500</option><option selected>1000</option><option>2000</option><option>5000</option></select></label>
+          <label class="field small"><span>Big blind</span>
+            <select id="setBB"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
+          <label class="field small"><span>Posti al tavolo</span>
+            <select id="setSeats"><option>2</option><option>4</option><option selected>6</option><option>9</option></select></label>
+          <button id="createBtn" class="btn brass wide" type="button">Crea il tavolo</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="home-foot">
+      <button id="showBoard" class="link" type="button">Classifica generale</button>
+      <button id="showServer" class="link" type="button" hidden>Indirizzo server</button>
+    </div>
+    <p id="homeErr" class="err" role="alert"></p>
+    <p id="iosTip" class="ios-tip" hidden>Su iPhone puoi installarlo come un'app: tocca <b>Condividi</b> in Safari e poi <b>Aggiungi alla schermata Home</b>.</p>
+  </div>
+</section>
+
+<!-- ============ TAVOLO ============ -->
+<section id="game" class="screen" hidden>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
+    <div class="topinfo"><b id="tCode"></b><span id="tBlinds"></span></div>
+    <button id="chatBtn" class="icon-btn" aria-label="Chat">💬<span id="unread" hidden></span></button>
+  </header>
+
+  <div class="room">
+    <div class="lamp" aria-hidden="true"></div>
+    <div id="felt" class="felt">
+      <div class="felt-center">
+        <div id="lobby" class="lobby" hidden>
+          <p class="lobby-label">Codice del tavolo</p>
+          <p id="bigCode" class="big-code"></p>
+          <button id="inviteBtn" class="btn brass">Invita amici</button>
+          <button id="startBtn" class="btn ghost" hidden>Inizia la partita</button>
+          <p id="lobbyHint" class="hint"></p>
+        </div>
+        <div id="boardWrap" class="board-wrap">
+          <div id="pot" class="pot"></div>
+          <div id="board" class="board"></div>
+          <div id="result" class="result"></div>
+        </div>
+      </div>
+      <div id="seats"></div>
+    </div>
+  </div>
+
+  <footer class="me">
+    <div id="myCards" class="my-cards"></div>
+    <div id="myInfo" class="my-info"></div>
+    <div id="actions" class="actions"></div>
+    <div id="raisePanel" class="raise" hidden>
+      <div class="raise-top"><span id="raiseLabel"></span><output id="raiseVal"></output></div>
+      <input id="raiseRange" type="range" step="1">
+      <div class="presets">
+        <button data-p="min">Min</button><button data-p="half">½ piatto</button>
+        <button data-p="pot">Piatto</button><button data-p="all">All-in</button>
+      </div>
+      <div class="raise-go"><button id="raiseCancel" class="btn ghost">Annulla</button><button id="raiseOk" class="btn brass"></button></div>
+    </div>
+  </footer>
+</section>
+
+<!-- ============ CHAT ============ -->
+<aside id="chat" class="sheet chat" hidden>
+  <div class="sheet-head"><h2>Chat del tavolo</h2><button class="icon-btn close" data-close="chat" aria-label="Chiudi">✕</button></div>
+  <ol id="chatList" class="chat-list"></ol>
+  <div class="quick">
+    <button>Bella mano! 👏</button><button>Dai, muoviti 😄</button><button>Che fortuna…</button>
+    <button>Ciao a tutti 👋</button><button>Ultima mano e vado</button>
+  </div>
+  <div class="emoji"><button>😂</button><button>😎</button><button>😱</button><button>🤔</button><button>🍀</button><button>🔥</button><button>💸</button><button>🙈</button></div>
+  <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio"><button class="btn brass">Invia</button></form>
+</aside>
+
+<!-- ============ MENU ============ -->
+<aside id="menu" class="sheet menu" hidden>
+  <div class="sheet-head"><h2>Tavolo</h2><button class="icon-btn close" data-close="menu" aria-label="Chiudi">✕</button></div>
+  <h3>Saldo della serata</h3>
+  <ol id="tableBoard" class="board-list"></ol>
+  <div class="menu-actions">
+    <button id="menuInvite" class="btn ghost wide">Invita amici</button>
+    <button id="rebuyBtn" class="btn ghost wide">Ricarica fiches</button>
+    <button id="sitBtn" class="btn ghost wide">Salta le prossime mani</button>
+    <button id="leaveBtn" class="btn danger wide">Esci dal tavolo</button>
+  </div>
+</aside>
+
+<!-- ============ CLASSIFICA / SERVER ============ -->
+<aside id="boardSheet" class="sheet" hidden>
+  <div class="sheet-head"><h2>Classifica generale</h2><button class="icon-btn close" data-close="boardSheet" aria-label="Chiudi">✕</button></div>
+  <ol id="globalBoard" class="board-list"></ol>
+</aside>
+<aside id="serverSheet" class="sheet" hidden>
+  <div class="sheet-head"><h2>Indirizzo server</h2><button class="icon-btn close" data-close="serverSheet" aria-label="Chiudi">✕</button></div>
+  <p class="hint">L'indirizzo del server di gioco, per esempio https://poker-amici.onrender.com. Deve essere lo stesso per tutti gli amici.</p>
+  <input id="serverUrl" class="full" spellcheck="false">
+  <button id="serverSave" class="btn brass wide">Salva</button>
+</aside>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="conn" class="conn" hidden>Connessione al server…</div>
+
+<script src="config.js"></script>
+<script src="vendor/socket.io.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

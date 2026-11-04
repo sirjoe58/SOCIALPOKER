@@ -1,0 +1,8 @@
+node_modules/
+dist/
+desktop/app-client/
+mobile/www/
+mobile/android/app/build/
+mobile/android/.gradle/
+mobile/android/build/
+server/data/

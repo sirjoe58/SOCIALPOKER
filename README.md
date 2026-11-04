@@ -1,0 +1,140 @@
+# Poker tra Amici
+
+Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **con fiches finte**.
+Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
+
+## Come si gioca
+
+1. Scrivi il tuo nome e tocca **Crea un nuovo tavolo**. Scegli fiches iniziali, big blind e numero di posti (da 2 a 9).
+2. Tocca **Invita amici**: parte un messaggio con il codice del tavolo (6 caratteri) da mandare su WhatsApp.
+3. Gli amici aprono l'app, scrivono il nome e il codice e toccano **Entra**.
+4. Quando ci sono almeno due giocatori, l'organizzatore (segnato con ★) tocca **Inizia la partita**.
+
+Durante il gioco:
+
+- Hai **30 secondi** per decidere. Se il tempo scade, l'app fa check se possibile, altrimenti passa.
+- **Rilancia/Punta** apre il cursore con le scelte rapide Min, ½ piatto, Piatto, All-in.
+- Il pulsante 💬 apre la **chat** con frasi rapide ed emoji. I messaggi compaiono anche come fumetto sopra il giocatore.
+- Dal menu ☰ vedi il **saldo della serata**, puoi **ricaricare** le fiches quando finiscono, saltare qualche mano o uscire.
+- Se cade la connessione, riaprendo l'app rientri automaticamente al tuo posto.
+  Chi resta scollegato per più di 2 minuti salta le mani finché non torna.
+- La **Classifica generale** nella schermata iniziale somma le vincite di tutte le serate.
+
+## Com'è fatto
+
+| Cartella | Contenuto |
+|---|---|
+| `server/` | Il server di gioco (Node.js). Mescola e distribuisce le carte, controlla le regole e calcola i piatti laterali. Ogni giocatore riceve solo le proprie carte. |
+| `client/` | L'interfaccia del tavolo, la stessa per tutte le versioni. |
+| `desktop/` | L'app per Windows e Mac (Electron). |
+| `mobile/` | L'app Android e il progetto iOS (Capacitor). |
+| `.github/workflows/build.yml` | Crea automaticamente su GitHub l'installer Windows, l'app per Mac e l'APK Android. |
+
+## 1. Mettere online il server (gratis, su Render)
+
+Il server deve essere raggiungibile da tutti. Il modo più semplice è Render.com:
+
+1. Il progetto è nel repository GitHub `sirjoe58/SOCIALPOKER`.
+2. Vai su <https://render.com>, accedi con GitHub e scegli **New → Blueprint**.
+3. Seleziona il repository. Render legge il file `render.yaml` e crea il servizio `socialpoker`.
+4. Dopo qualche minuto avrai un indirizzo come `https://socialpoker.onrender.com`.
+   Aprilo nel browser: se vedi la schermata di Poker tra Amici, il server funziona.
+
+Da sapere sul piano gratuito di Render:
+
+- Dopo 15 minuti senza nessuno collegato il server si addormenta. Il primo che apre l'app lo risveglia in circa un minuto; poi va normalmente.
+- Quando il server si addormenta o si riavvia, la **classifica generale si azzera** e i tavoli aperti si chiudono.
+  Il saldo della serata resta valido finché giocate.
+
+## 2. Collegare le app al server
+
+Apri `client/config.js` e scrivi l'indirizzo del tuo server:
+
+```js
+window.DEFAULT_SERVER = 'https://socialpoker.onrender.com';
+```
+
+Poi ricrea le app (punto 3). In alternativa, ognuno può impostare l'indirizzo dalla schermata iniziale con **Indirizzo server**.
+
+Dal browser (PC, Mac, iPhone, tablet) non serve nulla: basta aprire l'indirizzo del server.
+I link d'invito inviati dal browser aprono direttamente il tavolo.
+
+## 3. Creare le app Windows e Android
+
+Ogni volta che carichi una modifica su GitHub (ramo `main`), GitHub crea le app da solo:
+
+1. Sul repository apri la scheda **Actions** → **Crea le app** → l'ultima esecuzione con la spunta verde.
+2. In fondo, sotto **Artifacts**, scarica (oppure apri la pagina **Releases → Ultima versione**, dove gli stessi file vengono pubblicati automaticamente):
+   - **PokerTraAmici-Windows**: contiene `PokerTraAmici-Windows-Setup.exe`, il programma di installazione;
+   - **PokerTraAmici-Mac**: contiene `PokerTraAmici-Mac.dmg`, che funziona sia sui Mac Intel sia su quelli Apple Silicon;
+   - **PokerTraAmici-Android**: contiene `PokerTraAmici-Android.apk`.
+3. Sul telefono Android apri l'APK e consenti l'installazione da origini sconosciute quando Android lo chiede.
+
+### Mac: la prima apertura
+
+L'app non è firmata con un certificato Apple a pagamento, quindi macOS la blocca la prima volta:
+
+1. Apri il `.dmg` e trascina **Poker tra Amici** nella cartella **Applicazioni**.
+2. Fai doppio clic sull'app. Quando macOS dice che non può verificarla, chiudi il messaggio.
+3. Apri **Impostazioni di Sistema → Privacy e sicurezza**, scorri in basso e premi **Apri comunque** accanto a Poker tra Amici.
+
+Dalla seconda volta si apre normalmente. Se compare il messaggio "l'app è danneggiata", apri il Terminale e scrivi:
+
+```bash
+xattr -cr "/Applications/Poker tra Amici.app"
+```
+
+### iPhone e iPad
+
+Apple consente di installare app fuori dall'App Store solo con un account sviluppatore a pagamento.
+Per questo su iPhone il gioco si installa da Safari, e funziona a schermo intero con la sua icona come un'app:
+
+1. Apri in **Safari** l'indirizzo del server, per esempio `https://socialpoker.onrender.com`.
+2. Tocca **Condividi** (il quadrato con la freccia verso l'alto).
+3. Scegli **Aggiungi alla schermata Home** e conferma.
+
+Sulla schermata Home compare l'icona **Poker**. Gli amici con iPhone fanno lo stesso.
+Se apri il link d'invito ricevuto su WhatsApp, il codice del tavolo è già compilato.
+
+Il progetto iOS nativo è comunque pronto in `mobile/ios`. Se un giorno vorrai pubblicarlo su App Store o TestFlight,
+ti servono un Mac con Xcode e l'iscrizione all'Apple Developer Program: `cd mobile && npm run sync && npx cap sync ios && npx cap open ios`.
+
+Puoi anche avviare la creazione a mano con **Run workflow** dalla stessa pagina.
+
+### Creare le app sul tuo PC (facoltativo)
+
+Serve Node.js 22.
+
+```bash
+# Windows
+cd desktop
+npm install
+npm start                    # prova l'app
+npm run build:installer      # crea l'installer Windows in desktop/dist
+npm run build:mac            # sul Mac: crea il .dmg in desktop/dist
+
+# Android (serve Android Studio)
+cd mobile
+npm install
+npm run sync
+npx cap open android         # poi in Android Studio: Build → Build APK
+```
+
+## Provare tutto in locale
+
+```bash
+cd server
+npm install
+npm test          # collaudo del motore: valutazione mani e migliaia di mani simulate
+npm start         # server su http://localhost:3000
+```
+
+Apri `http://localhost:3000` in più finestre del browser per simulare più giocatori.
+
+## Regole applicate
+
+- Texas Hold'em No-Limit con small e big blind; nel testa a testa il mazziere mette lo small blind e parla per primo prima del flop.
+- Rilancio minimo pari all'ultimo rilancio. Un all-in inferiore a un rilancio completo non riapre la puntata a chi ha già parlato.
+- Piatti laterali per gli all-in. Nei pareggi la fiche dispari va al primo giocatore a sinistra del mazziere.
+- Le puntate non chiamate vengono restituite.
+- Il mazzo viene mescolato sul server con un generatore casuale crittografico.

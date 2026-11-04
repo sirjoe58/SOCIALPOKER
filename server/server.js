@@ -1,0 +1,318 @@
+// Server Texas Hold'em tra amici — tavoli privati su invito
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const { Table } = require('./engine');
+
+const PORT = process.env.PORT || 3000;
+const TURN_SECONDS = 30;
+const FAST = !!process.env.FAST_TEST;          // solo per i collaudi automatici
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const STATS_FILE = path.join(DATA_DIR, 'classifica.json');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: '*' } });
+
+// ---------- classifica persistente ----------
+let stats = {};
+try { stats = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')); } catch { stats = {}; }
+let statsDirty = false;
+setInterval(() => {
+  if (!statsDirty) return;
+  statsDirty = false;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFile(STATS_FILE, JSON.stringify(stats, null, 1), () => {});
+}, 5000);
+function leaderboard() {
+  return Object.values(stats).sort((a, b) => b.saldo - a.saldo).slice(0, 50);
+}
+
+app.use(express.static(path.join(__dirname, '..', 'client')));
+app.get('/health', (_, res) => res.send('ok'));
+app.get('/api/classifica', (_, res) => res.json(leaderboard()));
+
+// ---------- tavoli ----------
+const rooms = new Map();
+function newCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c;
+  do { c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+const clampInt = (v, lo, hi, d) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const cleanName = n => String(n || '').replace(/[<>]/g, '').trim().slice(0, 16) || 'Giocatore';
+
+function createRoom(hostToken, settings) {
+  const code = newCode();
+  const bb = clampInt(settings.bb, 2, 100000, 20);
+  const room = {
+    code, hostToken, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
+    players: new Map(),                    // token -> { seat, name, sockets:Set }
+    table: new Table({
+      maxSeats: clampInt(settings.maxSeats, 2, 9, 9),
+      bb, sb: Math.max(1, Math.floor(bb / 2)),
+      startStack: clampInt(settings.stack, bb * 10, 10000000, 1000),
+    }),
+    lastSeen: Date.now(),
+  };
+  rooms.set(code, room);
+  return room;
+}
+
+function stateFor(room, token) {
+  const t = room.table;
+  const me = room.players.get(token);
+  const mySeat = me ? me.seat : -1;
+  const reveal = t.phase === 'showdown' && t.result && t.result.showdown;
+  const seats = t.seats.map((p, i) => {
+    if (!p) return null;
+    const pl = room.players.get(p.token);
+    let cards = [];
+    if (p.inHand && p.hole.length) {
+      if (i === mySeat || (reveal && !p.folded)) cards = p.hole;
+      else if (!p.folded) cards = ['??', '??'];
+    }
+    return {
+      name: p.name, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
+      inHand: p.inHand, sittingOut: p.sittingOut, cards,
+      connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
+      shown: reveal && !p.folded && p.shown ? p.shown : null,
+      net: p.stack - p.buyins * t.startStack, buyins: p.buyins,
+    };
+  });
+  return {
+    code: room.code, you: mySeat, host: token === room.hostToken, started: room.started,
+    phase: t.phase, board: t.board, pot: t.potTotal(), currentBet: t.currentBet || 0,
+    toAct: t.inProgress() ? t.toAct : -1, deadline: room.deadline, now: Date.now(),
+    dealer: t.dealer, sbSeat: t.sbSeat, bbSeat: t.bbSeat, handNo: t.handNo,
+    sb: t.sb, bb: t.bb, startStack: t.startStack, maxSeats: t.maxSeats,
+    seats, legal: mySeat >= 0 ? t.legal(mySeat) : null,
+    result: t.phase === 'showdown' ? t.result : null,
+    log: t.log.slice(-14),
+  };
+}
+
+function broadcast(room) {
+  for (const [token, pl] of room.players) {
+    const st = stateFor(room, token);
+    pl.sockets.forEach(id => io.to(id).emit('state', st));
+  }
+}
+
+function recordHand(room) {
+  const t = room.table;
+  if (t.phase !== 'showdown' || room.recordedHand === t.handNo || !t.deltas) return;
+  room.recordedHand = t.handNo;
+  t.deltas.forEach((d, i) => {
+    if (d == null) return;
+    const name = (t.lastNames && t.lastNames[i]) || null;
+    if (!name) return;
+    const k = name.toLowerCase();
+    const s = stats[k] || (stats[k] = { name, mani: 0, vinte: 0, saldo: 0 });
+    s.name = name; s.mani++; s.saldo += d; if (d > 0) s.vinte++;
+  });
+  statsDirty = true;
+}
+
+function clearTimers(room) {
+  Object.values(room.timers).forEach(clearTimeout);
+  room.timers = {};
+}
+
+// Dopo ogni cambiamento di gioco: timer di turno, carte automatiche, mano successiva
+function tick(room) {
+  const t = room.table;
+  clearTimers(room);
+  room.deadline = 0;
+  if (t.inProgress() && t.autoRunout) {
+    room.timers.run = setTimeout(() => { t.dealNext(); tick(room); }, FAST ? 20 : 1300);
+  } else if (t.inProgress() && t.toAct >= 0) {
+    const p = t.seats[t.toAct];
+    const pl = p && room.players.get(p.token);
+    const secs = pl && pl.sockets.size ? TURN_SECONDS : 8;
+    room.deadline = Date.now() + secs * 1000;
+    const seat = t.toAct, hand = t.handNo;
+    room.timers.turn = setTimeout(() => {
+      if (t.handNo !== hand || t.toAct !== seat || !t.inProgress()) return;
+      const L = t.legal(seat);
+      t.act(seat, L && L.canCheck ? 'check' : 'fold');
+      tick(room);
+    }, secs * 1000);
+  } else if (t.phase === 'showdown') {
+    recordHand(room);
+    const wait = FAST ? 60 : (t.result && t.result.showdown ? 6000 : 3000);
+    room.timers.next = setTimeout(() => startNext(room), wait);
+  }
+  broadcast(room);
+}
+
+function startNext(room) {
+  const t = room.table;
+  if (!room.started || t.inProgress()) return;
+  // giocatori disconnessi da più di 2 minuti: si alzano dal tavolo
+  t.seats.forEach(p => {
+    if (!p) return;
+    const pl = room.players.get(p.token);
+    p.sittingOut = p.stack === 0 || p.sitOutReq || (pl && !pl.sockets.size && Date.now() - pl.leftAt > 120000);
+  });
+  if (t.startHand()) {
+    t.lastNames = t.seats.map(p => (p ? p.name : null));
+    tick(room);
+  } else {
+    t.phase = 'waiting';
+    broadcast(room);
+  }
+}
+
+function sysMsg(room, text) {
+  const m = { name: '', text, time: Date.now(), sys: true };
+  room.chat.push(m); if (room.chat.length > 100) room.chat.shift();
+  io.to(room.code).emit('chat', m);
+}
+
+io.on('connection', socket => {
+  let room = null, token = null;
+
+  function attach(r, tok) {
+    room = r; token = tok;
+    const pl = r.players.get(tok);
+    pl.sockets.add(socket.id);
+    socket.join(r.code);
+    r.lastSeen = Date.now();
+    socket.emit('chatHistory', r.chat.slice(-40));
+  }
+
+  socket.on('create', (msg, ack) => {
+    if (typeof ack !== 'function') return;
+    const tok = String(msg.token || '').slice(0, 64);
+    if (!tok) return ack({ ok: false, error: 'Token mancante' });
+    const r = createRoom(tok, msg.settings || {});
+    const name = cleanName(msg.name);
+    const seat = r.table.addPlayer({ name, token: tok });
+    r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
+    attach(r, tok);
+    sysMsg(r, `${name} ha creato il tavolo`);
+    ack({ ok: true, code: r.code });
+    broadcast(r);
+  });
+
+  socket.on('join', (msg, ack) => {
+    if (typeof ack !== 'function') return;
+    const r = rooms.get(String(msg.code || '').toUpperCase().trim());
+    if (!r) return ack({ ok: false, error: 'Tavolo non trovato. Controlla il codice.' });
+    const tok = String(msg.token || '').slice(0, 64);
+    let pl = r.players.get(tok);
+    if (pl && r.table.seats[pl.seat] && r.table.seats[pl.seat].token === tok) {
+      attach(r, tok);                                    // riconnessione
+      ack({ ok: true, code: r.code });
+      return tick(r);
+    }
+    const name = cleanName(msg.name);
+    if (r.table.seats.some(p => p && p.name.toLowerCase() === name.toLowerCase()))
+      return ack({ ok: false, error: 'Nome già usato a questo tavolo.' });
+    const seat = r.table.addPlayer({ name, token: tok, sittingOut: r.table.inProgress() });
+    if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
+    r.players.set(tok, { seat, name, sockets: new Set(), leftAt: 0 });
+    attach(r, tok);
+    sysMsg(r, `${name} si è seduto al tavolo`);
+    ack({ ok: true, code: r.code });
+    if (r.started && !r.table.inProgress() && r.table.phase !== 'showdown') startNext(r);
+    else broadcast(r);
+  });
+
+  const isHost = () => room && token === room.hostToken;
+
+  socket.on('settings', s => {
+    if (!isHost() || room.started) return;
+    const t = room.table;
+    t.bb = clampInt(s.bb, 2, 100000, t.bb); t.sb = Math.max(1, Math.floor(t.bb / 2));
+    const old = t.startStack;
+    t.startStack = clampInt(s.stack, t.bb * 10, 10000000, t.startStack);
+    t.seats.forEach(p => { if (p && p.stack === old) p.stack = t.startStack; });
+    broadcast(room);
+  });
+
+  socket.on('start', () => {
+    if (!isHost() || room.started) return;
+    room.started = true;
+    sysMsg(room, 'La partita è iniziata. Buona fortuna!');
+    startNext(room);
+  });
+
+  socket.on('action', a => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    if (!pl) return;
+    if (room.table.act(pl.seat, String(a && a.type), a && a.amount)) tick(room);
+  });
+
+  socket.on('rebuy', () => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    if (pl && room.table.rebuy(pl.seat)) {
+      sysMsg(room, `${pl.name} ha ricaricato ${room.table.startStack} fiches`);
+      if (room.started && room.table.phase === 'waiting') startNext(room); else broadcast(room);
+    }
+  });
+
+  socket.on('sitout', v => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    const p = pl && room.table.seats[pl.seat];
+    if (!p) return;
+    p.sitOutReq = !!v;
+    if (!v && !room.table.inProgress()) p.sittingOut = p.stack === 0;
+    broadcast(room);
+    if (!v && room.started && room.table.phase === 'waiting') startNext(room);
+  });
+
+  socket.on('chat', text => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    text = String(text || '').trim().slice(0, 200);
+    if (!pl || !text) return;
+    const m = { name: pl.name, text, time: Date.now() };
+    room.chat.push(m); if (room.chat.length > 100) room.chat.shift();
+    io.to(room.code).emit('chat', m);
+  });
+
+  socket.on('leave', () => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    if (pl) {
+      room.table.removePlayer(pl.seat);
+      room.players.delete(token);
+      sysMsg(room, `${pl.name} ha lasciato il tavolo`);
+      if (token === room.hostToken) {                 // passa il ruolo di organizzatore
+        const next = [...room.players.keys()][0];
+        if (next) { room.hostToken = next; sysMsg(room, `${room.players.get(next).name} ora è l'organizzatore`); }
+      }
+    }
+    socket.leave(room.code);
+    const r = room; room = null;
+    if (!r.players.size) { clearTimers(r); rooms.delete(r.code); return; }
+    tick(r);
+  });
+
+  socket.on('disconnect', () => {
+    if (!room) return;
+    const pl = room.players.get(token);
+    if (pl) { pl.sockets.delete(socket.id); if (!pl.sockets.size) pl.leftAt = Date.now(); }
+    room.lastSeen = Date.now();
+    broadcast(room);
+  });
+});
+
+// tavoli abbandonati: eliminati dopo 3 ore senza nessuno collegato
+setInterval(() => {
+  for (const [code, r] of rooms) {
+    const anyone = [...r.players.values()].some(p => p.sockets.size);
+    if (!anyone && Date.now() - r.lastSeen > 3 * 3600e3) { clearTimers(r); rooms.delete(code); }
+  }
+}, 600e3);
+
+server.listen(PORT, () => console.log(`Server Texas Hold'em in ascolto sulla porta ${PORT}`));

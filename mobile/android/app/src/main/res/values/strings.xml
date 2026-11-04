@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Poker tra Amici</string>
+    <string name="title_activity_main">Poker tra Amici</string>
+    <string name="package_name">it.sirjoe.pokertraamici</string>
+    <string name="custom_url_scheme">it.sirjoe.pokertraamici</string>
+</resources>

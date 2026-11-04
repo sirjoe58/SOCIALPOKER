@@ -1,0 +1,15 @@
+{
+  "name": "poker-tra-amici-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare-client": "node -e \"const fs=require('fs');fs.rmSync('www',{recursive:true,force:true});fs.cpSync('../client','www',{recursive:true})\"",
+    "sync": "npm run prepare-client && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/ios": "^8.6.0"
+  }
+}
