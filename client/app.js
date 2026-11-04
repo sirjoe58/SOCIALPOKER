@@ -286,8 +286,7 @@
   // ---------- lobby / menu ----------
   $('startBtn').addEventListener('click', () => socket.emit('start'));
   function invite() {
-    const link = packaged ? '' : `\n${location.origin}/?t=${S.code}`;
-    const text = `Ti invito al mio tavolo di Texas Hold'em su Poker tra Amici.\nCodice: ${S.code}${link}`;
+    const text = `Ti invito al mio tavolo di Texas Hold'em su Poker tra Amici.\nCodice del tavolo: ${S.code}\nDa iPhone o dal browser apri: ${serverUrl()}/?t=${S.code}`;
     if (navigator.share) navigator.share({ title: 'Poker tra Amici', text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invito copiato: incollalo su WhatsApp'));
     else toast('Codice: ' + S.code);
@@ -298,7 +297,7 @@
   function renderMenu() {
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
-      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches · ${p.buyins} ${p.buyins > 1 ? 'ricariche' : 'ricarica'}`)));
+      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''))));
     const me = S.you >= 0 ? S.seats[S.you] : null;
     $('rebuyBtn').disabled = !me || me.stack > 0;
     $('sitBtn').textContent = me && me.sittingOut && me.stack > 0 ? 'Torna a giocare' : 'Salta le prossime mani';

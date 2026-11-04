@@ -69,8 +69,11 @@ jobs:
     needs: [windows, mac, android]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
+      - name: Aggiungi le guide PDF
+        run: cp docs/*.pdf files/
       - name: Pubblica "Ultima versione"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -3,6 +3,14 @@
 Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **con fiches finte**.
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
+## Guide in PDF
+
+Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono le guide da stampare o mandare:
+
+- `Istruzioni-Android.pdf`, `Istruzioni-PC-Windows.pdf`, `Istruzioni-Mac.pdf`, `Istruzioni-iPhone.pdf`: per i giocatori, con installazione, avvisi di sicurezza e regole;
+- `Guida-Avvio-Server.pdf`: per avviare il server gratuito su Render;
+- `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata.
+
 ## Come si gioca
 
 1. Scrivi il tuo nome e tocca **Crea un nuovo tavolo**. Scegli fiches iniziali, big blind e numero di posti (da 2 a 9).
