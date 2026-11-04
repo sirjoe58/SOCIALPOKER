@@ -96,8 +96,9 @@ const cleanName = n => String(n || '').replace(/[<>]/g, '').trim().slice(0, 16) 
 function createRoom(hostToken, settings) {
   const code = newCode();
   const bb = clampInt(settings.bb, 2, 100000, 20);
-  const minutes = [0, 10, 15, 20, 30].includes(+settings.levelMinutes) ? +settings.levelMinutes : 0;
-  const closeBB = [0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 0;
+  // timer dei bui: da 10 a 15 minuti (0 = bui fissi); iscrizioni tardive fino ai bui 50/100
+  const minutes = [0, 10, 11, 12, 13, 14, 15].includes(+settings.levelMinutes) ? +settings.levelMinutes : 15;
+  const closeBB = settings.closeBB === undefined ? 100 : ([0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 100);
   let base = SB_LEVELS.indexOf(Math.floor(bb / 2)); if (base < 0) base = 0;
   const room = {
     code, hostToken, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,

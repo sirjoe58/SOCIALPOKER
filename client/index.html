@@ -64,10 +64,9 @@
             <select id="setBB"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
           <label class="field small"><span>Giocatori max</span>
             <select id="setSeats"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option selected>11</option></select></label>
-          <label class="field small wide2"><span>I bui salgono</span>
-            <select id="setLevel"><option value="0">Mai (bui fissi)</option><option value="10">Ogni 10 minuti</option><option value="15" selected>Ogni 15 minuti</option><option value="20">Ogni 20 minuti</option><option value="30">Ogni 30 minuti</option></select></label>
-          <label class="field small wide1"><span>Nuovi giocatori fino ai bui</span>
-            <select id="setClose"><option value="50">25/50</option><option value="100" selected>50/100</option><option value="200">100/200</option><option value="0">Sempre</option></select></label>
+          <label class="field small wide-all"><span>Timer dei bui (salgono come nei tornei)</span>
+            <select id="setLevel"><option value="10">Ogni 10 minuti</option><option value="11">Ogni 11 minuti</option><option value="12">Ogni 12 minuti</option><option value="13">Ogni 13 minuti</option><option value="14">Ogni 14 minuti</option><option value="15" selected>Ogni 15 minuti</option></select></label>
+          <p class="create-note">Registrazione tardiva e ricariche aperte fino ai bui <b>50/100</b>.</p>
           <button id="createBtn" class="btn brass wide" type="button">Crea il tavolo</button>
         </div>
       </details>
@@ -98,8 +97,8 @@
     <div id="table" class="table">
       <div class="felt">
         <div class="felt-print" aria-hidden="true">
-          <span class="fp-name">SOCIALPOKER</span>
           <span class="fp-motto">Il coro canta anche d'inverno</span>
+          <span class="fp-name">SOCIALPOKER</span>
         </div>
         <div class="felt-center">
           <div id="lobby" class="lobby" hidden>

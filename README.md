@@ -4,7 +4,7 @@ Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **c
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
 - da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
-- **bui crescenti** (ogni 10/15/20/30 minuti) con **iscrizioni tardive** e ricariche aperte fino a un livello scelto (es. 50/100);
+- **bui crescenti** (timer da 10 a 15 minuti) con **registrazione tardiva** e ricariche aperte fino ai bui 50/100;
 - per l'organizzatore: **Nuova partita** (fiches e bui ripartono da capo) e **Chiudi il tavolo**;
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;

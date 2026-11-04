@@ -27,6 +27,7 @@ jobs:
 
   mac:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,11 +68,21 @@ jobs:
 
   release:
     needs: [windows, mac, android]
+    # pubblica comunque Windows e Android anche se GitHub non trova un Mac libero
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
+      - name: Se manca il Mac, recupera quello della versione precedente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! ls files/*.dmg >/dev/null 2>&1; then
+            gh release download ultima-versione --pattern '*.dmg' --dir files || echo "Nessun .dmg precedente"
+          fi
       - name: Aggiungi le guide PDF
         run: cp docs/*.pdf files/
       - name: Pubblica "Ultima versione"

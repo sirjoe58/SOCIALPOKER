@@ -147,9 +147,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .felt-print {
   position: absolute; left: 0; right: 0; top: 66%; text-align: center; pointer-events: none; line-height: 1.1;
 }
-.fp-name { display: block; font: 400 clamp(18px, 3.4vw, 34px) var(--serif); letter-spacing: .28em; color: rgba(255,255,255,.15);
-  text-shadow: 0 1px 0 rgba(0,0,0,.25); }
-.fp-motto { display: block; font: italic 600 clamp(10px, 1.3vw, 14px) var(--sans); letter-spacing: .06em; color: rgba(255,255,255,.2); margin-top: 3px; }
+/* scritte stampate sul panno, in rilievo: luce dall'alto, ombra sotto */
+.fp-motto { display: block; font: italic 600 clamp(11px, 1.5vw, 16px) var(--sans); letter-spacing: .08em; margin-bottom: 2px;
+  color: rgba(244, 232, 205, .62);
+  text-shadow: 0 -1px 0 rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.18), 0 2px 3px rgba(0,0,0,.25); }
+.fp-name { display: block; font: 400 clamp(20px, 3.6vw, 36px) var(--serif); letter-spacing: .26em; padding-left: .26em;
+  color: rgba(226, 190, 112, .78);
+  text-shadow: 0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,240,200,.35), 0 3px 6px rgba(0,0,0,.35); }
 .felt-center { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; }
 .board-wrap { text-align: center; transform: translateY(-6%); }
 .pot {
@@ -399,3 +403,7 @@ input.full { margin: 6px 0 12px; }
 .topinfo .lvl { color: var(--brass-hi); }
 
 .seat.waiting .st::after { content: ' · in attesa'; color: var(--muted); font-size: 11px; font-weight: 600; }
+
+.create-body .wide-all { grid-column: 1 / -1; }
+.create-note { grid-column: 1 / -1; margin: -6px 0 10px; font-size: 13px; color: var(--muted); }
+.create-note b { color: var(--brass-hi); }

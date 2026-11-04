@@ -227,7 +227,7 @@
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
-        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value },
+        levelMinutes: +$('setLevel').value, closeBB: 100 },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
