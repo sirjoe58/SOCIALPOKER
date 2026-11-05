@@ -159,6 +159,7 @@ node test-fast.js
 node test-show-kick.js
 # registrazione tardiva "No" e carte scoperte all-'in (server con TEST_TURN_S=5):
 node test-allin.js
+node test-allin-streets.js   # all-in prima del flop, al flop, al turn e al river
 npm start         # server su http://localhost:3000
 ```
 
