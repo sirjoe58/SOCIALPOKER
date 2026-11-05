@@ -24,25 +24,7 @@ jobs:
         with:
           name: PokerTraAmici-Windows
           path: desktop/dist/*.exe
-
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - name: App per Mac
-        working-directory: desktop
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: |
-          npm ci
-          npm run build:mac
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PokerTraAmici-Mac
-          path: desktop/dist/*.dmg
+          retention-days: 7
 
   android:
     runs-on: ubuntu-latest
@@ -66,26 +48,21 @@ jobs:
         with:
           name: PokerTraAmici-Android
           path: mobile/PokerTraAmici-Android.apk
+          retention-days: 7
 
   release:
-    needs: [windows, mac, android]
-    # pubblica comunque Windows e Android anche se GitHub non trova un Mac libero
+    needs: [windows, android]
     if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
-      - name: Se manca il Mac, recupera quello della versione precedente
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if ! ls files/*.dmg >/dev/null 2>&1; then
-            gh release download ultima-versione --pattern '*.dmg' --dir files || echo "Nessun .dmg precedente"
-          fi
       - name: Aggiungi le guide PDF
-        run: cp docs/*.pdf files/
+        run: |
+          cp docs/*.pdf files/
+          # versioni per Mac e iPhone tolte: niente istruzioni
+          rm -f files/Istruzioni-Mac.pdf files/Istruzioni-iPhone.pdf
       - name: Pubblica "Ultima versione"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,5 +73,5 @@ jobs:
           gh release delete ultima-versione --yes --cleanup-tag || true
           gh release create ultima-versione files/* \
             --title "Ultima versione $VER" \
-            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Mac: PokerTraAmici-Mac.dmg · Android: PokerTraAmici-Android.apk · iPhone: si installa da Safari (vedi istruzioni)." \
+            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk." \
             --target ${{ github.sha }}
