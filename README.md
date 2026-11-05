@@ -157,6 +157,8 @@ node test-levels.js
 node test-fast.js
 # mostra le carte, sit-out, allontana (server con FAST_TEST=1 TEST_END_MS=500 TEST_TURN_S=1):
 node test-show-kick.js
+# registrazione tardiva "No" e carte scoperte all-'in (server con TEST_TURN_S=5):
+node test-allin.js
 npm start         # server su http://localhost:3000
 ```
 

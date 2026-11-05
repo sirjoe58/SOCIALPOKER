@@ -241,6 +241,13 @@
     document.querySelectorAll('.fast-only').forEach(e => e.hidden = tableMode !== 'fast');
     Sfx.click();
   }));
+  // senza registrazione tardiva le ricariche non sono previste
+  function syncRebuy() {
+    const no = $('setClose').value === '-1';
+    if (no) $('setRebuy').value = '0';
+    $('setRebuy').disabled = no;
+  }
+  $('setClose').addEventListener('change', syncRebuy);
   $('createBtn').addEventListener('click', () => {
     homeErr();
     if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
@@ -305,6 +312,7 @@
       else if (/ passa$/.test(line)) { badge(seat, 'Passa', 'fold'); later(Sfx.fold); }
       else if (/ fa check$/.test(line)) { badge(seat, 'Check'); later(Sfx.check); }
       else if (/ mostra /.test(line)) { later(Sfx.flip); }
+      else if (/^All-in: si scoprono/.test(line)) { later(() => { Sfx.flip(); setTimeout(Sfx.flip, 120); setTimeout(Sfx.flip, 240); }); toast('All-in: carte scoperte'); }
       else if (/\(sit-out\) paga/.test(line)) { badge(seat, 'Sit-out: paga il buio'); later(() => Sfx.chips(2)); }
       else if (/ chiama /.test(line)) {
         const allin = /all-in/.test(line);
@@ -464,6 +472,7 @@
     } else if (!S.started && B.minutes) parts.push(`salgono ogni ${B.minutes} min`);
     if (B.pendingReset) parts.push('<span class="lvl">nuova partita a fine mano</span>');
     else if (B.fast && !S.started) parts.push('<span class="lvl">⚡ tavolo veloce</span>');
+    else if (S.started && B.closeBB < 0) parts.push('<span class="reg closed">senza registrazione tardiva</span>');
     else if (S.started && B.closeBB) parts.push(B.regOpen ? `<span class="reg">iscrizioni aperte</span>` : `<span class="reg closed">iscrizioni chiuse</span>`);
     else parts.push(S.handNo ? 'mano ' + S.handNo : 'in attesa');
     el.innerHTML = parts.join(' · ');
@@ -513,9 +522,9 @@
       plate.append(nm, st);
       el.append(ava, plate);
       if (p.shown && i !== S.you) { const s = document.createElement('div'); s.className = 'shown'; s.textContent = p.shown.name; el.appendChild(s); }
-      else if (p.showed && i !== S.you && p.cards.length === 2 && p.cards[0] !== '??') {
+      else if ((p.showed || p.exposed) && i !== S.you && p.cards.length === 2 && p.cards[0] !== '??') {
         const s = document.createElement('div'); s.className = 'shown';
-        s.innerHTML = '<span class="showtag">Mostra</span> <span class="hn"></span>'; s.querySelector('.hn').textContent = handName(p.cards.concat(S.board));
+        s.innerHTML = (p.showed ? '<span class="showtag">Mostra</span> ' : '') + '<span class="hn"></span>'; s.querySelector('.hn').textContent = handName(p.cards.concat(S.board));
         el.appendChild(s);
       }
       const bd = badges.get(i);

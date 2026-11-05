@@ -100,8 +100,8 @@ function createRoom(hostToken, settings) {
   // timer dei bui: da 5 a 15 minuti (0 = bui fissi)
   let minutes = clampInt(settings.levelMinutes, 0, 15, 15); if (minutes > 0 && minutes < 5) minutes = 5;
   // registrazione tardiva fino ai bui scelti (0 = sempre, -1 = nessuna dopo l'inizio)
-  let closeBB = settings.closeBB === undefined ? 100 : ([0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 100);
-  let rebuy = settings.rebuy !== false;
+  let closeBB = settings.closeBB === undefined ? 100 : ([-1, 0, 50, 100, 200].includes(+settings.closeBB) ? +settings.closeBB : 100);
+  let rebuy = settings.rebuy !== false && closeBB !== -1;   // senza registrazione tardiva niente ricariche
   let maxSeats = clampInt(settings.maxSeats, 2, MAX_SEATS, MAX_SEATS);
   // livelli: normali (10/20, 15/30, 25/50, 50/100…) oppure, al tavolo veloce, bui che raddoppiano
   let levels = SB_LEVELS;
@@ -170,11 +170,13 @@ function stateFor(room, token) {
     const pl = room.players.get(p.token);
     let cards = [];
     if (p.inHand && p.hole.length) {
-      if (i === mySeat || (reveal && !p.folded) || p.showReq) cards = p.hole;
+      const exposed = t.inProgress() && t.autoRunout && !p.folded;       // all-in: puntate finite, carte scoperte
+      if (i === mySeat || (reveal && !p.folded) || p.showReq || exposed) cards = p.hole;
       else if (!p.folded) cards = ['??', '??'];
     }
     return {
       name: p.name, avatar: p.avatar || 1, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
+      exposed: !!(t.inProgress() && t.autoRunout && p.inHand && !p.folded),
       inHand: p.inHand, sittingOut: p.sittingOut, sitOut: !!(p.sitOutReq || p.sitOut), autoSitOut: !!p.autoSitOut, showed: !!p.showReq, cards,
       connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
       shown: reveal && !p.folded && p.shown ? p.shown : null,
@@ -232,7 +234,13 @@ function tick(room) {
   clearTimers(room);
   room.deadline = 0;
   if (t.inProgress() && t.autoRunout) {
-    room.timers.run = setTimeout(() => { t.dealNext(); tick(room); }, FAST ? 20 : 1300);
+    let delay = FAST ? 20 : 1600;
+    if (room.runoutHand !== t.handNo) {                 // inizio dell'all-in: carte scoperte, una pausa per guardarle
+      room.runoutHand = t.handNo;
+      t.addLog('All-in: si scoprono le carte');
+      delay = FAST ? 20 : 2600;
+    }
+    room.timers.run = setTimeout(() => { t.dealNext(); tick(room); }, delay);
   } else if (t.inProgress() && t.toAct >= 0) {
     const p = t.seats[t.toAct];
     const pl = p && room.players.get(p.token);
