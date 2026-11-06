@@ -17,12 +17,12 @@ const MINUTE_MS = +process.env.TEST_MINUTE_MS || 60000;   // solo i collaudi acc
 const AVATARS = 120;
 const IDLE_HANDS = 3;              // chi resta fermo (senza sit-out) per più di 3 mani va fuori dal tavolo
 // funzioni che l'organizzatore può affidare per un po' a un altro giocatore
-const PERMS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale' };
+const PERMS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale', look: 'Aspetto del tavolo per tutti' };
 const store = require('./store');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*' } });
+const io = new Server(server, { cors: { origin: '*' }, maxHttpBufferSize: 3e6 });   // foto per il tavolo fino a ~2 MB
 
 // ---------- classifica persistente ----------
 let stats = {};                    // chiave: nome in minuscolo
@@ -77,6 +77,23 @@ app.use(express.static(path.join(__dirname, '..', 'client')));
 app.get('/health', (_, res) => res.send('ok'));
 app.get('/api/classifica', async (_, res) => { await statsReady; res.json(leaderboard()); });
 app.get('/api/giocatori', async (_, res) => { await statsReady; res.json(knownPlayers()); });
+// immagini scelte dall'organizzatore per il panno o lo sfondo di un tavolo (solo in memoria, finché servono)
+const themeImgs = new Map();
+function addThemeImg(dataUrl) {
+  if (typeof dataUrl !== 'string' || dataUrl.length > 2.8e6) return null;
+  const m = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const id = crypto.createHash('sha1').update(dataUrl).digest('hex').slice(0, 16);
+  themeImgs.delete(id); themeImgs.set(id, { mime: m[1], buf: Buffer.from(m[2], 'base64') });
+  while (themeImgs.size > 40) themeImgs.delete(themeImgs.keys().next().value);
+  return '/sfondo/' + id;
+}
+app.get('/sfondo/:id', (req, res) => {
+  const d = themeImgs.get(String(req.params.id));
+  if (!d) return res.status(404).end();
+  res.set('Content-Type', d.mime).set('Cache-Control', 'public, max-age=86400').set('Access-Control-Allow-Origin', '*');
+  res.send(d.buf);
+});
 app.get('/avatar/:id', (req, res) => {
   const d = customAvatars[String(req.params.id).replace(/\.\w+$/, '')];
   if (!d) return res.status(404).end();
@@ -197,7 +214,7 @@ function stateFor(room, token) {
   });
   return {
     code: room.code, you: mySeat, host: token === room.hostToken, started: room.started,
-    myName: me ? me.name : '', perms: permsOf(room, token),
+    myName: me ? me.name : '', perms: permsOf(room, token), theme: room.theme || null,
     deputy: room.deputy && room.players.get(room.deputy.token) ? { name: room.players.get(room.deputy.token).name, perms: [...room.deputy.perms] } : null,
     canSit: canSit(room, token),
     phase: t.phase, board: t.board, pot: t.potTotal(), currentBet: t.currentBet || 0,
@@ -659,6 +676,21 @@ io.on('connection', socket => {
     sysMsg(r, busted ? `${pl.name} rientra al tavolo con ${stack} fiches (metà di quelle iniziali)` : `${pl.name} torna a sedersi al tavolo`);
     ack({ ok: true });
     if (r.started && !r.table.inProgress() && r.table.phase !== 'showdown') startNext(r); else broadcast(r);
+  });
+
+  // aspetto del tavolo uguale per tutti (colore, sfondo, anche foto), scelto dall'organizzatore o dal suo vice
+  socket.on('theme', (msg, ack) => {
+    if (typeof ack !== 'function') ack = () => {};
+    if (!allowed('look')) return ack({ ok: false, error: 'Solo l\'organizzatore (o chi ha il suo permesso) può scegliere l\'aspetto per tutti.' });
+    const r = room, who = (r.players.get(token) || {}).name || 'L\'organizzatore';
+    if (!msg) { r.theme = null; sysMsg(r, `${who} lascia scegliere a ognuno i colori del tavolo.`); ack({ ok: true }); return broadcast(r); }
+    const key = v => typeof v === 'string' && /^[a-z]{2,12}$/.test(v) ? v : null;
+    const t = { felt: key(msg.felt) || 'verde', env: key(msg.env) || 'tramonto' };
+    if (t.felt === 'foto') { t.feltImg = addThemeImg(msg.feltImg); if (!t.feltImg) return ack({ ok: false, error: 'La foto del tavolo non è valida o è troppo grande.' }); }
+    if (t.env === 'foto') { t.envImg = addThemeImg(msg.envImg); if (!t.envImg) return ack({ ok: false, error: 'La foto dello sfondo non è valida o è troppo grande.' }); }
+    r.theme = t;
+    sysMsg(r, `${who} ha scelto l'aspetto del tavolo per tutti.`);
+    ack({ ok: true }); broadcast(r);
   });
 
   // l'organizzatore affida (o toglie) per un po' alcune sue funzioni a un giocatore a scelta

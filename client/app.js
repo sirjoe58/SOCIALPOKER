@@ -48,13 +48,32 @@
     grafite: ['Grafite', 'radial-gradient(ellipse 85% 65% at 50% 40%, #33363b 0%, #1a1c1f 60%, #0b0c0d 100%)'],
     smeraldo: ['Smeraldo', 'radial-gradient(ellipse 85% 65% at 50% 40%, #1d4a3c 0%, #0d2620 60%, #05110e 100%)'],
   };
+  // scelte personali (valgono solo su questo dispositivo); 'foto' = una tua immagine
   let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'tramonto');
+  const photos = { felt: store.get('pta_feltimg', ''), env: store.get('pta_envimg', '') };
+  const imgUrl = u => !u ? '' : /^data:/.test(u) ? u : serverUrl() + u;
+  let themeShown = '';
   function applyTheme() {
-    const f = FELTS[felt] || FELTS.verde, e = ENVS[env] || ENVS.tramonto;
+    // se l'organizzatore ha scelto l'aspetto per tutti, vale il suo
+    const T = (S && S.theme) || { felt, env, feltImg: photos.felt, envImg: photos.env };
+    const key = JSON.stringify([T.felt, T.env, T.feltImg && T.feltImg.slice(0, 80), T.envImg && T.envImg.slice(0, 80), T.feltImg && T.feltImg.length, T.envImg && T.envImg.length]);
     const r = document.documentElement.style;
-    r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.setProperty('--env', e[1]);
+    if (key !== themeShown) {
+      themeShown = key;
+      if (T.felt === 'foto' && T.feltImg) {
+        r.setProperty('--felt-a', '#2c3a33'); r.setProperty('--felt-b', '#121a16');
+        r.setProperty('--felt-bg', `linear-gradient(rgba(0,0,0,.3), rgba(0,0,0,.3)), url("${imgUrl(T.feltImg)}") center / cover no-repeat`);
+      } else {
+        const f = FELTS[T.felt] || FELTS.verde;
+        r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.removeProperty('--felt-bg');
+      }
+      if (T.env === 'foto' && T.envImg) r.setProperty('--env', `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url("${imgUrl(T.envImg)}") center / cover no-repeat`);
+      else r.setProperty('--env', (ENVS[T.env] || ENVS.tramonto)[1]);
+    }
     document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
     document.querySelectorAll('#envSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === env));
+    ['felt', 'env'].forEach(k => { const i = document.querySelector(`#${k}Swatches .swatch[data-k="foto"] i`); if (i) i.style.background = photos[k] ? `url("${photos[k]}") center / cover` : ''; });
+    renderLookRoom();
   }
   function swatch(k, label, bg, onPick) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.k = k;
@@ -65,6 +84,65 @@
     `radial-gradient(ellipse at 50% 40%, ${a}, ${z})`, k => { felt = k; store.set('pta_felt', k); applyTheme(); })));
   Object.entries(ENVS).forEach(([k, [l, bg]]) => $('envSwatches').appendChild(swatch(k, l, bg,
     k => { env = k; store.set('pta_env', k); applyTheme(); })));
+  // la tua foto o immagine: per il panno del tavolo e per lo sfondo
+  async function shrinkImage(file, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      let k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      for (let q = 0.82, n = 0; n < 6; n++) {
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const d = cv.toDataURL('image/jpeg', q);
+        if (d.length < 900000) return d;
+        k *= 0.8; q = Math.max(0.6, q - 0.06);
+      }
+    } finally { URL.revokeObjectURL(url); }
+    throw new Error('troppo grande');
+  }
+  function photoSwatch(kind) {
+    const b = document.createElement('label'); b.className = 'swatch photo'; b.dataset.k = 'foto';
+    const i = document.createElement('i'); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+    b.append(i, document.createTextNode('📷 La tua foto'), inp);
+    b.addEventListener('click', e => { if (photos[kind] && e.target !== inp && !e.altKey) { e.preventDefault(); choosePhoto(kind, b, inp); } });
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+      try {
+        const d = await shrinkImage(f, kind === 'env' ? 1600 : 1200);
+        photos[kind] = d; store.set(kind === 'env' ? 'pta_envimg' : 'pta_feltimg', d);
+        if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); }
+        applyTheme(); toast(kind === 'env' ? 'Foto impostata come sfondo' : 'Foto impostata sul tavolo'); Sfx.click();
+      } catch { toast('Non riesco a usare questa immagine: prova con una foto JPG o PNG.'); }
+    });
+    return b;
+  }
+  // se la foto c'è già: un tocco la usa, «Cambia foto» ne sceglie un'altra
+  function choosePhoto(kind, b, inp) {
+    const isOn = (kind === 'env' ? env : felt) === 'foto';
+    if (!isOn) { if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); } applyTheme(); Sfx.click(); }
+    else inp.click();
+  }
+  $('feltSwatches').appendChild(photoSwatch('felt'));
+  $('envSwatches').appendChild(photoSwatch('env'));
+  // l'organizzatore (o chi ha il permesso) può dare a tutti il suo aspetto del tavolo
+  function renderLookRoom() {
+    const box = $('lookRoom'); if (!box) return;
+    const can = !!(S && S.perms && S.perms.includes('look'));
+    const imposed = !!(S && S.theme);
+    box.hidden = !S;
+    $('lookRoomNote').textContent = imposed
+      ? (can ? 'Ora tutti al tavolo vedono l\'aspetto che hai scelto per loro.' : 'L\'organizzatore ha scelto l\'aspetto del tavolo per tutti: le tue scelte torneranno a valere quando lascerà scegliere a ognuno.')
+      : (can ? 'Ognuno vede i colori che ha scelto. Puoi far vedere a tutti il tuo tavolo e il tuo sfondo (anche le tue foto).' : 'Le tue scelte valgono solo sul tuo dispositivo.');
+    $('lookRoomSet').hidden = !can; $('lookRoomFree').hidden = !(can && imposed);
+  }
+  $('lookRoomSet').addEventListener('click', () => {
+    const data = { felt: felt === 'foto' && !photos.felt ? 'verde' : felt, env: env === 'foto' && !photos.env ? 'tramonto' : env };
+    if (data.felt === 'foto') data.feltImg = photos.felt;
+    if (data.env === 'foto') data.envImg = photos.env;
+    toast('Invio l\'aspetto del tavolo…');
+    socket.emit('theme', data, res => toast(res && res.ok ? 'Ora tutti vedono il tuo tavolo' : (res && res.error) || 'Operazione non riuscita'));
+  });
+  $('lookRoomFree').addEventListener('click', () => socket.emit('theme', null, res => toast(res && res.ok ? 'Ognuno torna a scegliere i suoi colori' : (res && res.error) || 'Operazione non riuscita')));
   applyTheme();
 
   // ---------- suoni ----------
@@ -196,6 +274,7 @@
       const old = S; S = st; clockOffset = st.now - Date.now();
       if (old && old.bb && st.bb > old.bb && !first) { Sfx.level(); toast(`I bui salgono a ${fmt(st.sb)}/${fmt(st.bb)}`); }
       if (first) { prevSeq = st.logSeq; prevHand = st.handNo; } else fx(old);
+      if (!old || JSON.stringify(old.theme) !== JSON.stringify(st.theme) || JSON.stringify(old.perms) !== JSON.stringify(st.perms)) applyTheme();
       render();
     });
     socket.on('chat', m => addChat(m, true));
@@ -277,7 +356,7 @@
     $('home').hidden = true; $('game').hidden = false; Sfx.join();
     requestAnimationFrame(layoutFooter);
   }
-  function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); renderBack(); }
+  function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); renderBack(); applyTheme(); }
 
   // fogli
   const SHEETS = ['menu', 'boardSheet', 'serverSheet', 'avatarSheet', 'lookSheet'];
@@ -790,7 +869,7 @@
   }
   $('sitDownBtn').addEventListener('click', sitDown);
   // permessi temporanei dell'organizzatore
-  const PERM_LABELS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale' };
+  const PERM_LABELS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale', look: 'Aspetto del tavolo per tutti' };
   let depDraft = null;          // scelte in corso nel menu (per non perderle a ogni aggiornamento)
   function renderDeputy() {
     const box = $('deputyBox'); box.hidden = !S.host;

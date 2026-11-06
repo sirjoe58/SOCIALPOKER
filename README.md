@@ -16,7 +16,7 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
 - grafica da sala da poker: tavolo con sponda imbottita e bordo in legno, scritte **SOCIALPOKER** e **Il coro canta anche d'inverno** sul panno, curve lungo il bordo interno del tavolo;
-- 8 colori del tavolo e 6 ambienti a scelta, effetti sonori in stile cartone animato;
+- 8 colori del tavolo e 12 ambienti a scelta, oppure **le proprie foto** come panno o sfondo; l'organizzatore può far vedere **a tutti** il suo tavolo (anche con le sue foto); effetti sonori in stile cartone animato;
 - avatar cartoon o foto personale;
 - chat in basso a sinistra che si richiude da sola dopo l'invio, con frasi rapide ed emoji.
 

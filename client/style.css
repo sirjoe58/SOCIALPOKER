@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .felt {
   position: absolute; inset: 4.6% 5.2%; border-radius: 50% / 30%; overflow: hidden;
-  background: radial-gradient(ellipse 75% 70% at 50% 42%, color-mix(in srgb, var(--felt-a) 85%, white) 0%, var(--felt-a) 35%, var(--felt-b) 100%);
+  background: var(--felt-bg, radial-gradient(ellipse 75% 70% at 50% 42%, color-mix(in srgb, var(--felt-a) 85%, white) 0%, var(--felt-a) 35%, var(--felt-b) 100%));
   box-shadow:
     0 0 0 5px #6b4321, 0 0 0 7px #a87a42, 0 0 0 9px #4a2c14,   /* bordo in legno */
     inset 0 0 60px rgba(0,0,0,.55), inset 0 8px 30px rgba(0,0,0,.4);
@@ -564,3 +564,10 @@ input.full { margin: 6px 0 12px; }
   .seat .hv { font-size: 11px; max-width: 118px; padding: 2px 7px; } .seat .hv.mine { font-size: 12.5px; max-width: 170px; }
 }
 .my-cards[hidden] { display: none !important; }
+
+/* la tua foto come panno o sfondo; aspetto per tutti */
+.swatch.photo { cursor: pointer; display: block; }
+.swatch.photo i { background: repeating-linear-gradient(45deg, #2a221c 0 8px, #342a22 8px 16px); display: grid; place-items: center; }
+.look-room { border-top: 1px solid #33261c; margin-top: 12px; padding-top: 4px; }
+.look-room .deputy-go { margin-top: 6px; }
+body { background-attachment: fixed; }
