@@ -510,7 +510,8 @@
     return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
   let resultShown = 0, champShown = false, prevSeatCards = '';
-  // scritte stampate sul panno: seguono il bordo interno del tavolo (sotto SOCIALPOKER, sopra il motto)
+  // scritte stampate sul panno: seguono una linea con la stessa forma del tavolo, un po' all'interno
+  // (sotto SOCIALPOKER, sopra il motto), tra i posti e il piatto
   let feltKey = '';
   function renderFeltPrint() {
     const felt = document.querySelector('.felt'), box = document.querySelector('.felt-print');
@@ -518,21 +519,38 @@
     const w = felt.clientWidth, h = felt.clientHeight; if (!w || !h) return;
     const land = matchMedia('(orientation: landscape)').matches;
     const key = `${w}x${h}${land}`; if (key === feltKey) return; feltKey = key;
-    const rx = (land ? 0.3 : 0.5) * w, ry = (land ? 0.5 : 0.3) * h;
-    const nameSize = Math.max(22, Math.min(46, Math.min(w, h) * 0.085)), mottoSize = Math.max(13, Math.min(22, Math.min(w, h) * 0.046));
-    const dB = Math.min(w, h) * 0.17 + nameSize * 0.5, dT = Math.min(w, h) * 0.15 + mottoSize * 0.5;   // lontano dai posti e dalle tue carte
     const f = n => n.toFixed(1);
-    const bottom = d => `M${f(d)},${f(h / 2)} L${f(d)},${f(Math.max(h / 2, h - ry))} A${f(rx - d)},${f(ry - d)} 0 0 0 ${f(rx)},${f(h - d)} L${f(w - rx)},${f(h - d)} A${f(rx - d)},${f(ry - d)} 0 0 0 ${f(w - d)},${f(Math.max(h / 2, h - ry))} L${f(w - d)},${f(h / 2)}`;
-    const top = d => `M${f(d)},${f(h / 2)} L${f(d)},${f(Math.min(h / 2, ry))} A${f(rx - d)},${f(ry - d)} 0 0 1 ${f(rx)},${f(d)} L${f(w - rx)},${f(d)} A${f(rx - d)},${f(ry - d)} 0 0 1 ${f(w - d)},${f(Math.min(h / 2, ry))} L${f(w - d)},${f(h / 2)}`;
+    // forma interna: rettangolo con angoli ellittici, come il bordo del panno ma rimpicciolito
+    const shape = (ix, iy) => {
+      const W = w - 2 * ix, H = h - 2 * iy, rx = (land ? 0.3 : 0.5) * W, ry = (land ? 0.5 : 0.3) * H;
+      const L = ix, T = iy, R = ix + W, B = iy + H, my = h / 2;
+      return {
+        bottom: `M${f(L)},${f(my)} L${f(L)},${f(Math.max(my, B - ry))} A${f(rx)},${f(ry)} 0 0 0 ${f(L + rx)},${f(B)} L${f(R - rx)},${f(B)} A${f(rx)},${f(ry)} 0 0 0 ${f(R)},${f(Math.max(my, B - ry))} L${f(R)},${f(my)}`,
+        top: `M${f(L)},${f(my)} L${f(L)},${f(Math.min(my, T + ry))} A${f(rx)},${f(ry)} 0 0 1 ${f(L + rx)},${f(T)} L${f(R - rx)},${f(T)} A${f(rx)},${f(ry)} 0 0 1 ${f(R)},${f(Math.min(my, T + ry))} L${f(R)},${f(my)}`,
+      };
+    };
+    const kb = land ? 0.27 : 0.2, kt = land ? 0.24 : 0.19;
+    const sb = shape(w * 0.08, h * kb), st = shape(w * 0.08, h * kt);
+    let nameSize = Math.max(18, Math.min(46, Math.min(w, h) * 0.085)), mottoSize = Math.max(12, Math.min(22, Math.min(w, h) * 0.046));
     box.innerHTML = `<svg class="fp-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-      <defs><path id="fpB" d="${bottom(dB)}"/><path id="fpT" d="${top(dT)}"/></defs>
-      <text class="fp-name" style="font-size:${f(nameSize)}px;letter-spacing:${w < 420 ? '.1em' : '.22em'}" dominant-baseline="central"><textPath href="#fpB" startOffset="50%" text-anchor="middle">SOCIALPOKER</textPath></text>
-      <text class="fp-motto" style="font-size:${f(mottoSize)}px" dominant-baseline="central"><textPath href="#fpT" startOffset="50%" text-anchor="middle">Il coro canta anche d'inverno</textPath></text>
+      <defs><path id="fpB" d="${sb.bottom}"/><path id="fpT" d="${st.top}"/></defs>
+      <text class="fp-name" dominant-baseline="central"><textPath href="#fpB" startOffset="50%" text-anchor="middle">SOCIALPOKER</textPath></text>
+      <text class="fp-motto" dominant-baseline="central"><textPath href="#fpT" startOffset="50%" text-anchor="middle">Il coro canta anche d'inverno</textPath></text>
     </svg>`;
+    // le lettere si adattano: la scritta occupa al massimo una parte della curva
+    const fit = (sel, pathSel, size, share, spacing) => {
+      const t = box.querySelector(sel), p = box.querySelector(pathSel);
+      t.style.fontSize = size + 'px'; t.style.letterSpacing = spacing;
+      try {
+        const len = p.getTotalLength(), tl = t.getComputedTextLength();
+        if (tl > len * share) t.style.fontSize = Math.max(11, size * len * share / tl) + 'px';
+      } catch {}
+    };
+    fit('.fp-name', '#fpB', nameSize, land ? 0.34 : 0.42, w < 420 ? '.12em' : '.22em');
+    fit('.fp-motto', '#fpT', mottoSize, land ? 0.4 : 0.5, '.08em');
   }
 
   function renderSeats() {
-    renderFeltPrint();
     const wrap = $('seats'); wrap.innerHTML = '';
     const g = geometry(); if (!g.W) return;
     const compact = S.seats.filter(Boolean).length >= 8, small = g.W < 520;
@@ -595,7 +613,7 @@
         wrap.appendChild(d);
       }
       if (p.bet > 0) {
-        const bp = seatXY(i, g, 0.58);
+        const bp = seatXY(i, g, matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4);   // puntate verso il piatto, oltre le scritte del panno
         const bet = document.createElement('div'); bet.className = 'bet';
         bet.style.left = bp.x + 'px'; bet.style.top = bp.y + 'px';
         bet.append(chipStack(p.bet), document.createTextNode(fmt(p.bet)));
@@ -603,6 +621,7 @@
       }
     });
     bubbles.forEach((b, name) => showBubble(name, b.text, b.until));
+    renderFeltPrint();
   }
 
   function renderMe() {
