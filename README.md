@@ -4,8 +4,8 @@ Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **c
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
 - da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
-- **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né ricariche;
-- **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **ricariche** a scelta (chi finisce le fiches senza ricarica resta come **spettatore**);
+- **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né rientri;
+- **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **rientro** a scelta di chi finisce le fiches, con **metà delle fiches iniziali**, fino ai bui 25/50 o 50/100 (dopo, chi finisce le fiches resta come **spettatore**);
 - **valore della propria mano** sempre visibile e **preselezioni** Check / Check-Passa / Chiama;
 - **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi resta scollegato);
 - chi resta **fermo per più di 3 mani** senza mettersi in sit-out esce dal tavolo e guarda da spettatore (le fiches restano da parte: può tornare a sedersi);
@@ -41,7 +41,7 @@ Durante il gioco:
 - Hai **30 secondi** per decidere. Se il tempo scade, l'app fa check se possibile, altrimenti passa.
 - **Rilancia/Punta** apre il cursore con le scelte rapide Min, ½ piatto, Piatto, All-in.
 - Il pulsante 💬 apre la **chat** con frasi rapide ed emoji. I messaggi compaiono anche come fumetto sopra il giocatore.
-- Dal menu ☰ vedi il **saldo della serata**, puoi **ricaricare** le fiches quando finiscono, saltare qualche mano o uscire.
+- Dal menu ☰ vedi il **saldo della serata**, puoi **rientrare** con metà delle fiches quando finiscono (se il tavolo lo prevede), saltare qualche mano o uscire.
 - Se cade la connessione, riaprendo l'app rientri automaticamente al tuo posto.
   Chi resta scollegato per più di 2 minuti salta le mani finché non torna.
 - Chi lascia il tavolo dal menu ☰ può scegliere **Lascia il posto e guarda** oppure **Esci dal tavolo**: in tutti e due i casi può tornare a guardare (pulsante **Rientra a guardare** nella schermata iniziale).

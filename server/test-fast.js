@@ -69,7 +69,7 @@ const create = (b, settings) => new Promise(r => b.s.emit('create', { name: b.na
     let notice = '';
     spec.s.once('notice', t => notice = t); spec.s.emit('rebuy'); await sleep(200);
     console.log('  spettatore chiede ricarica:', notice || '(nessuna)');
-    assert(/non sono ammesse/.test(notice));
+    assert(/non sono ammess/.test(notice));
     // lo spettatore si riconnette e resta spettatore
     spec.s.close(); await sleep(200);
     const s2 = io(URL, { transports: ['websocket'], forceNew: true });

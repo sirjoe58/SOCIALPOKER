@@ -87,7 +87,7 @@ class Table {
     if (seat == null) seat = this.seats.findIndex(s => !s);
     if (seat < 0 || this.seats[seat]) return -1;
     this.seats[seat] = Object.assign({
-      stack: this.startStack, buyins: 1, hole: [], bet: 0, total: 0,
+      stack: this.startStack, invested: p.stack != null ? p.stack : this.startStack, buyins: 1, hole: [], bet: 0, total: 0,
       folded: true, allIn: false, acted: false, inHand: false, sittingOut: false,
     }, p);
     return seat;
@@ -107,10 +107,10 @@ class Table {
     if (!(p.inHand && this.inProgress())) this.seats[seat] = null;
     else p.leaving = true;
   }
-  rebuy(seat) {
+  rebuy(seat, amount = this.startStack) {
     const p = this.seats[seat];
     if (!p || p.stack > 0 || (p.inHand && this.inProgress())) return false;
-    p.stack = this.startStack; p.buyins++; p.sittingOut = false;
+    p.stack = amount; p.buyins++; p.invested = (p.invested || 0) + amount; p.sittingOut = false;
     return true;
   }
   inProgress() { return ['preflop', 'flop', 'turn', 'river'].includes(this.phase); }

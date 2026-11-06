@@ -263,20 +263,13 @@
     document.querySelectorAll('.fast-only').forEach(e => e.hidden = tableMode !== 'fast');
     Sfx.click();
   }));
-  // senza registrazione tardiva le ricariche non sono previste
-  function syncRebuy() {
-    const no = $('setClose').value === '-1';
-    if (no) $('setRebuy').value = '0';
-    $('setRebuy').disabled = no;
-  }
-  $('setClose').addEventListener('change', syncRebuy);
   $('createBtn').addEventListener('click', () => {
     homeErr();
     if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
-        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, rebuy: $('setRebuy').value === '1', mode: tableMode },
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, rebuyBB: +$('setRebuy').value, mode: tableMode },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
@@ -628,7 +621,7 @@
     if (!me) { act.appendChild(waitEl(S.toAct >= 0 && S.seats[S.toAct] ? `Stai guardando · tocca a ${S.seats[S.toAct].name}` : 'Stai guardando la partita.')); return layoutFooter(); }
     if (me.stack === 0 && !me.inHand || (me.stack === 0 && S.phase === 'showdown')) {
       if (S.blinds && !S.blinds.rebuyOpen) { act.appendChild(waitEl('Hai finito le fiches: dalla prossima mano guardi la partita da spettatore.')); return layoutFooter(); }
-      const b = btn('Ricarica fiches', 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
+      const b = btn(`Rientra con ${fmt(S.blinds.rebuyAmount)} fiches`, 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
       act.appendChild(b); return layoutFooter();
     }
     // a fine mano: puoi mostrare le tue carte a tutti (bluff o no)
@@ -794,7 +787,7 @@
   function renderMenu() {
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
-      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'ricariche' : 'ricarica'}` : ''), p.avatar)));
+      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'rientri' : 'rientro'}` : ''), p.avatar)));
     if (S.spectators && S.spectators.length) {
       const li = document.createElement('li'); li.className = 'empty';
       li.innerHTML = '<span class="spect">👀 Spettatori: <b></b></span>';
@@ -803,6 +796,7 @@
     }
     const me = S.you >= 0 ? S.seats[S.you] : null;
     $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
+    $('rebuyBtn').textContent = S.blinds && S.blinds.rebuy ? `Rientra con ${fmt(S.blinds.rebuyAmount)} fiches (fino ai bui ${fmt(S.blinds.rebuyBB / 2)}/${fmt(S.blinds.rebuyBB)})` : 'Rientri non ammessi';
     const P = S.perms || [];
     $('hostBox').hidden = !P.length;
     $('hostTitle').textContent = S.host ? 'Solo per l\'organizzatore' + (S.you < 0 ? ' (anche da spettatore)' : '') : 'Permessi avuti dall\'organizzatore';

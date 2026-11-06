@@ -76,9 +76,9 @@
             <select id="setLevel"><option value="5">Ogni 5 minuti</option><option value="6">Ogni 6 minuti</option><option value="7">Ogni 7 minuti</option><option value="8">Ogni 8 minuti</option><option value="9">Ogni 9 minuti</option><option value="10">Ogni 10 minuti</option><option value="11">Ogni 11 minuti</option><option value="12">Ogni 12 minuti</option><option value="13">Ogni 13 minuti</option><option value="14">Ogni 14 minuti</option><option value="15" selected>Ogni 15 minuti</option></select></label>
           <label class="field small wide-all normal-only"><span>Registrazione tardiva fino ai bui</span>
             <select id="setClose"><option value="50">25/50</option><option value="100" selected>50/100</option><option value="-1">No (dopo l'inizio non entra nessuno)</option></select></label>
-          <label class="field small wide-all normal-only"><span>Ricariche quando finiscono le fiches</span>
-            <select id="setRebuy"><option value="1" selected>Sì, ammesse</option><option value="0">No: chi finisce le fiches guarda da spettatore</option></select></label>
-          <p class="create-note wide-all fast-only" hidden>⚡ <b>Tavolo veloce</b>: massimo 6 giocatori, i bui <b>raddoppiano ogni 5 minuti</b> (10/20, 20/40, 40/80…). Niente registrazione tardiva e niente ricariche: chi finisce le fiches resta a guardare da spettatore.</p>
+          <label class="field small wide-all normal-only"><span>Chi finisce le fiches può rientrare con metà delle fiches iniziali</span>
+            <select id="setRebuy"><option value="50">Sì, fino ai bui 25/50</option><option value="100" selected>Sì, fino ai bui 50/100</option><option value="0">No: chi finisce le fiches guarda da spettatore</option></select></label>
+          <p class="create-note wide-all fast-only" hidden>⚡ <b>Tavolo veloce</b>: massimo 6 giocatori, i bui <b>raddoppiano ogni 5 minuti</b> (10/20, 20/40, 40/80…). Niente registrazione tardiva e niente rientri: chi finisce le fiches resta a guardare da spettatore.</p>
           <button id="createBtn" class="btn brass wide" type="button">Crea il tavolo</button>
         </div>
       </details>
@@ -183,7 +183,7 @@
     <button id="menuInvite" class="btn ghost wide">Invita amici</button>
     <button id="menuAvatar" class="btn ghost wide">Cambia avatar</button>
     <button id="menuLook" class="btn ghost wide">Aspetto e suoni</button>
-    <button id="rebuyBtn" class="btn ghost wide">Ricarica fiches</button>
+    <button id="rebuyBtn" class="btn ghost wide">Rientra</button>
     <button id="sitBtn" class="btn ghost wide">Salta le prossime mani</button>
     <button id="sitDownBtn" class="btn brass wide" hidden>🪑 Torna a sederti</button>
     <button id="standBtn" class="btn ghost wide">Lascia il posto e guarda</button>

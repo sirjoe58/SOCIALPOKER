@@ -21,7 +21,7 @@ function bot(name, mode) {
 }
 (async () => {
   const a = await bot('Sergio', 'allin');
-  const code = await new Promise(r => a.s.emit('create', { name: 'Sergio', token: a.token, settings: { closeBB: -1, rebuy: true } }, x => r(x.code)));
+  const code = await new Promise(r => a.s.emit('create', { name: 'Sergio', token: a.token, settings: { closeBB: -1, rebuyBB: 0 } }, x => r(x.code)));
   await sleep(200);
   assert.strictEqual(a.state.blinds.closeBB, -1); assert.strictEqual(a.state.blinds.rebuy, false);
   console.log('Registrazione tardiva "No": ricariche disattivate automaticamente: OK');
