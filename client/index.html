@@ -51,7 +51,11 @@
             <button class="btn brass" type="submit">Entra</button>
           </div>
         </label>
+        <button id="watchBtn" class="link" type="button">👀 Entra solo a guardare</button>
       </form>
+      <div id="backBox" class="back-box" hidden>
+        <button id="backBtn" class="btn ghost wide" type="button">👀 Rientra a guardare il tavolo <b id="backCode"></b></button>
+      </div>
 
       <div class="or">oppure</div>
 
@@ -181,12 +185,23 @@
     <button id="menuLook" class="btn ghost wide">Aspetto e suoni</button>
     <button id="rebuyBtn" class="btn ghost wide">Ricarica fiches</button>
     <button id="sitBtn" class="btn ghost wide">Salta le prossime mani</button>
-    <button id="leaveBtn" class="btn danger wide">Esci dal tavolo</button>
+    <button id="sitDownBtn" class="btn brass wide" hidden>🪑 Torna a sederti</button>
+    <button id="standBtn" class="btn ghost wide">Lascia il posto e guarda</button>
+    <button id="leaveBtn" class="btn danger wide">Esci dal tavolo (potrai rientrare a guardare)</button>
     <div id="hostBox" class="host-box" hidden>
-      <h3>Solo per l'organizzatore</h3>
+      <h3 id="hostTitle">Solo per l'organizzatore</h3>
       <button id="newGameBtn" class="btn ghost wide">Nuova partita (azzera le fiches)</button>
-      <p class="kick-label">Allontana un giocatore (non potrà rientrare a questo tavolo):</p>
-      <div id="kickList" class="kick-list"></div>
+      <div id="kickWrap">
+        <p class="kick-label">Allontana un giocatore (non potrà rientrare a questo tavolo):</p>
+        <div id="kickList" class="kick-list"></div>
+      </div>
+      <div id="deputyBox" class="deputy-box" hidden>
+        <p class="kick-label"><b>Vice organizzatore</b>: scegli un giocatore e le funzioni che può usare al posto tuo. Puoi toglierle quando vuoi.</p>
+        <p id="deputyNow" class="hint"></p>
+        <select id="deputyName" class="full"></select>
+        <div id="deputyPerms" class="deputy-perms"></div>
+        <div class="deputy-go"><button id="deputyGrant" class="btn brass">Dai i permessi</button><button id="deputyRevoke" class="btn ghost" hidden>Togli i permessi</button></div>
+      </div>
       <button id="closeTableBtn" class="btn danger wide">Chiudi il tavolo</button>
     </div>
   </div>

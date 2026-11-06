@@ -7,8 +7,11 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né ricariche;
 - **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **ricariche** a scelta (chi finisce le fiches senza ricarica resta come **spettatore**);
 - **valore della propria mano** sempre visibile e **preselezioni** Check / Check-Passa / Chiama;
-- **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi è inattivo);
-- per l'organizzatore: **Nuova partita**, **Allontana un giocatore** e **Chiudi il tavolo**;
+- **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi resta scollegato);
+- chi resta **fermo per più di 3 mani** senza mettersi in sit-out esce dal tavolo e guarda da spettatore (le fiches restano da parte: può tornare a sedersi);
+- **spettatori**: chi lascia il posto può restare a guardare, oppure uscire (anche chiudendo il browser) e **rientrare a guardare** quando vuole dalla schermata iniziale; si può anche entrare solo a guardare;
+- per l'organizzatore, **anche da spettatore**: **Nuova partita**, **Allontana un giocatore** e **Chiudi il tavolo**;
+- **vice organizzatore**: l'organizzatore sceglie un giocatore e le funzioni che può usare al posto suo (iniziare la partita, nuova partita, allontanare, chiudere il tavolo, azzerare la classifica) e può toglierle quando vuole;
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
@@ -41,6 +44,7 @@ Durante il gioco:
 - Dal menu ☰ vedi il **saldo della serata**, puoi **ricaricare** le fiches quando finiscono, saltare qualche mano o uscire.
 - Se cade la connessione, riaprendo l'app rientri automaticamente al tuo posto.
   Chi resta scollegato per più di 2 minuti salta le mani finché non torna.
+- Chi lascia il tavolo dal menu ☰ può scegliere **Lascia il posto e guarda** oppure **Esci dal tavolo**: in tutti e due i casi può tornare a guardare (pulsante **Rientra a guardare** nella schermata iniziale).
 - La **Classifica generale** nella schermata iniziale somma le vincite di tutte le serate.
 
 ## Com'è fatto

@@ -47,7 +47,7 @@ const join = (b, code) => new Promise(r => b.s.emit('join', { code, name: b.name
   assert(host.state.bb > 100, 'i bui dovevano superare 100');
   const late = await bot('Rita'); const r = await join(late, code);
   console.log('  Rita (in ritardo):', r.ok ? 'entrata' : 'rifiutata - ' + r.error);
-  assert(!r.ok);
+  assert(!r.ok || r.spectator);
   const seated = host.state.seats.filter(Boolean).length, spect = host.state.spectators.length;
   assert.strictEqual(seated + spect, 6); console.log('  giocatori seduti:', seated, '+ spettatori (fiches finite):', spect);
   // riconnessione di chi è già seduto: deve funzionare anche a iscrizioni chiuse

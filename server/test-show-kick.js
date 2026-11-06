@@ -1,4 +1,4 @@
-// Collaudo: mostra le carte, sit-out automatico che paga i bui, allontana giocatore.
+// Collaudo: mostra le carte, sit-out che paga i bui, allontana giocatore.
 // Server: FAST_TEST=1 node server.js
 const { io } = require('socket.io-client');
 const assert = require('assert');
@@ -44,12 +44,12 @@ const join = (b, code) => new Promise(r => b.s.emit('join', { code, name: b.name
     }
   }
   assert(shown, 'nessuna mano vinta senza showdown');
-  // --- sit-out automatico: Luca smette di giocare
-  l.mode = 'idle';
+  // --- sit-out: Luca si mette in pausa
+  l.s.emit('sitout', true);
   for (let i = 0; i < 400 && !(h.state.seats.find(p => p && p.name === 'Luca') || {}).sitOut; i++) await sleep(50);
   const lucaSeat = h.state.seats.find(p => p && p.name === 'Luca');
-  console.log('Luca inattivo -> sit-out:', lucaSeat.sitOut, '(automatico:', lucaSeat.autoSitOut + ')');
-  assert(lucaSeat.sitOut && lucaSeat.autoSitOut);
+  console.log('Luca in sit-out:', lucaSeat.sitOut);
+  assert(lucaSeat.sitOut);
   const hand0 = h.state.handNo;
   while (h.state.handNo <= hand0) await sleep(20);                 // dalla mano successiva
   const before = h.state.seats.find(p => p && p.name === 'Luca').stack + 0; let gotCards = false;

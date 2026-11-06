@@ -176,8 +176,10 @@
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
     ['tableBoard', 'liveBoard'].forEach(id => $(id).hidden = id !== t.dataset.tab);
-    $('resetRankBtn').hidden = !(S && S.host && t.dataset.tab === 'liveBoard');
+    $('resetRankBtn').hidden = !(hasPerm('resetRanking') && t.dataset.tab === 'liveBoard');
   }));
+
+  const hasPerm = k => !!(S && S.perms && S.perms.includes(k));
 
   // ---------- connessione ----------
   function connect() {
@@ -201,11 +203,11 @@
     socket.on('classifica', list => { live = list || []; renderLive(); });
     socket.on('notice', t => toast(t));
     socket.on('kicked', ({ by }) => {
-      roomCode = ''; store.del('pta_room'); S = null; showHome();
+      roomCode = ''; store.del('pta_room'); store.del('pta_last'); S = null; showHome();
       toast(`${by} ti ha allontanato dal tavolo.`);
     });
     socket.on('closed', ({ by }) => {
-      roomCode = ''; store.del('pta_room'); S = null; showHome();
+      roomCode = ''; store.del('pta_room'); store.del('pta_last'); S = null; showHome();
       toast(`${by} ha chiuso il tavolo. Grazie per la partita!`);
     });
     loadPlayers();
@@ -214,18 +216,38 @@
   // ---------- home ----------
   const myName = () => { const n = $('name').value.trim(); store.set('pta_name', n); return n; };
   function homeErr(t) { $('homeErr').textContent = t || ''; }
-  function join(code, silent) {
+  function join(code, silent, watch) {
     const name = myName();
-    socket.emit('join', { code, name, token, avatar: myAvatar }, res => {
+    socket.emit('join', { code, name, token, avatar: myAvatar, watch: !!watch }, res => {
       if (!res.ok) {
         if (silent) { roomCode = ''; store.del('pta_room'); showHome(); }
-        else homeErr(res.error);
+        else { homeErr(res.error); if (code === store.get('pta_last', '')) { store.del('pta_last'); renderBack(); } }
         return;
       }
       if (name) rememberPlayer(name, myAvatar);
       enterRoom(res.code);
+      if (res.note) toast(res.note);
     });
   }
+  // dopo essere usciti si può rientrare a guardare il tavolo
+  function renderBack() {
+    const c = store.get('pta_last', '');
+    $('backBox').hidden = !c;
+    $('backCode').textContent = c;
+  }
+  $('backBtn').addEventListener('click', () => {
+    const c = store.get('pta_last', ''); if (!c) return;
+    homeErr();
+    if (!socket || !socket.connected) return homeErr('Connessione al server in corso: riprova tra poco.');
+    join(c, false, true);
+  });
+  $('watchBtn').addEventListener('click', () => {
+    homeErr();
+    if (!myName()) return homeErr('Scrivi il tuo nome prima di entrare.');
+    const c = $('code').value.trim().toUpperCase();
+    if (c.length !== 6) return homeErr('Il codice ha 6 caratteri.');
+    join(c, false, true);
+  });
   $('joinForm').addEventListener('submit', e => {
     e.preventDefault(); homeErr();
     if (!myName()) return homeErr('Scrivi il tuo nome prima di entrare.');
@@ -258,11 +280,11 @@
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
-    roomCode = code; store.set('pta_room', code);
+    roomCode = code; store.set('pta_room', code); store.set('pta_last', code);
     $('home').hidden = true; $('game').hidden = false; Sfx.join();
     requestAnimationFrame(layoutFooter);
   }
-  function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); }
+  function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); renderBack(); }
 
   // fogli
   const SHEETS = ['menu', 'boardSheet', 'serverSheet', 'avatarSheet', 'lookSheet'];
@@ -425,7 +447,7 @@
       const w = alive[0];
       $('champName').textContent = w.name;
       const av = document.querySelector('.champ-av'); av.innerHTML = ''; av.appendChild(avImg(w.avatar));
-      $('champHint').textContent = (S.host ? 'Per giocare ancora: menu ☰ → Nuova partita.' : 'In attesa che l\'organizzatore avvii una nuova partita.')
+      $('champHint').textContent = (hasPerm('newGame') ? 'Per giocare ancora: menu ☰ → Nuova partita.' : 'In attesa che l\'organizzatore avvii una nuova partita.')
         + (S.blinds.regOpen ? ' Possono ancora entrare nuovi giocatori con il codice.' : '');
       if (!champShown) { champShown = true; Sfx.win(); }
     } else champShown = false;
@@ -434,10 +456,10 @@
     $('boardWrap').hidden = !playing;
     if (!playing) {
       $('bigCode').textContent = S.code;
-      $('startBtn').hidden = !S.host || S.started;
+      $('startBtn').hidden = !hasPerm('start') || S.started;
       $('startBtn').disabled = seated < 2;
       $('lobbyHint').textContent = S.started ? 'Servono almeno 2 giocatori con fiches.'
-        : S.host ? (seated < 2 ? 'Manda il codice agli amici. Potrai iniziare quando ci sarà almeno un altro giocatore.' : `${seated} giocatori al tavolo.`)
+        : hasPerm('start') ? (seated < 2 ? 'Manda il codice agli amici. Potrai iniziare quando ci sarà almeno un altro giocatore.' : `${seated} giocatori al tavolo.`)
         : 'In attesa che l\'organizzatore inizi la partita.';
     }
     const potAmt = S.pot || (S.result ? S.result.pots.reduce((a, p) => a + p.amount, 0) : 0);
@@ -571,8 +593,15 @@
     }
     mc.querySelectorAll('.card').forEach(c => c.classList.toggle('dim', !!(me && me.folded && S.phase !== 'waiting')));
     const info = $('myInfo');
-    if (!me) info.innerHTML = S.spectator ? '<b>Spettatore</b><span class="net">Hai finito le fiches: guardi la partita. Rientri con la prossima partita.</span>' : '<b>Spettatore</b>';
-    else {
+    if (!me) {
+      info.innerHTML = '<b>Spettatore</b><span class="net"></span>';
+      info.querySelector('.net').textContent = S.canSit ? 'Le tue fiches sono da parte: puoi tornare a sederti quando vuoi.' : (S.started ? 'Stai guardando la partita. Rientri al tavolo con la prossima partita.' : 'Stai guardando.');
+      if (S.canSit) {
+        const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sitout on';
+        sb.textContent = '🪑 Torna a sederti';
+        sb.onclick = sitDown; info.appendChild(sb);
+      }
+    } else {
       const net = me.net;
       const hv = me.cards.length && !me.folded ? handName(me.cards.concat(S.board)) : '';
       info.innerHTML = `<b>${fmt(me.stack)}</b>` + (hv ? `<span class="made">${hv}</span>` : '') +
@@ -719,7 +748,48 @@
   $('menuLook').addEventListener('click', openLook);
   $('menuBtn').addEventListener('click', () => {
     openSheet('menu');
-    $('resetRankBtn').hidden = !(S && S.host && !$('liveBoard').hidden);
+    $('resetRankBtn').hidden = !(hasPerm('resetRanking') && !$('liveBoard').hidden);
+  });
+  function sitDown() {
+    socket.emit('sit', null, res => { if (res && res.ok) { toast('Sei di nuovo al tavolo'); Sfx.join(); } else toast((res && res.error) || 'Non puoi sederti adesso'); });
+    closeSheets();
+  }
+  $('sitDownBtn').addEventListener('click', sitDown);
+  // permessi temporanei dell'organizzatore
+  const PERM_LABELS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale' };
+  let depDraft = null;          // scelte in corso nel menu (per non perderle a ogni aggiornamento)
+  function renderDeputy() {
+    const box = $('deputyBox'); box.hidden = !S.host;
+    if (!S.host) return;
+    const others = S.seats.filter((p, i) => p && i !== S.you).map(p => p.name)
+      .concat((S.spectators || []).map(x => x.name).filter(n => n !== S.myName));
+    const cur = S.deputy;
+    $('deputyNow').textContent = cur ? `Ora: ${cur.name} — ${cur.perms.map(k => PERM_LABELS[k]).join(', ')}` : 'Nessun vice al momento.';
+    $('deputyRevoke').hidden = !cur;
+    if (!depDraft) depDraft = { name: cur ? cur.name : '', perms: new Set(cur ? cur.perms : []) };
+    const sel = $('deputyName'); const keep = depDraft.name;
+    if (document.activeElement === sel) return;          // non disturbare mentre si sceglie
+    sel.innerHTML = '<option value="">— scegli un giocatore —</option>';
+    others.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    sel.value = others.includes(keep) ? keep : '';
+    const pl = $('deputyPerms'); pl.innerHTML = '';
+    Object.entries(PERM_LABELS).forEach(([k, l]) => {
+      const lab = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox';
+      cb.checked = depDraft.perms.has(k);
+      cb.onchange = () => { cb.checked ? depDraft.perms.add(k) : depDraft.perms.delete(k); };
+      lab.append(cb, document.createTextNode(' ' + l)); pl.appendChild(lab);
+    });
+  }
+  $('deputyName').addEventListener('change', e => { depDraft = depDraft || { perms: new Set() }; depDraft.name = e.target.value; });
+  $('deputyGrant').addEventListener('click', () => {
+    if (!depDraft || !depDraft.name) return toast('Scegli prima il giocatore');
+    if (!depDraft.perms.size) return toast('Scegli almeno una funzione');
+    socket.emit('deputy', { name: depDraft.name, perms: [...depDraft.perms] }, res => {
+      toast(res && res.ok ? `Permessi dati a ${depDraft.name}` : (res && res.error) || 'Operazione non riuscita'); depDraft = null;
+    });
+  });
+  $('deputyRevoke').addEventListener('click', () => {
+    socket.emit('deputy', { name: '' }, res => { toast(res && res.ok ? 'Permessi tolti' : (res && res.error) || 'Operazione non riuscita'); depDraft = null; });
   });
   function renderMenu() {
     const ol = $('tableBoard'); ol.innerHTML = '';
@@ -728,18 +798,28 @@
     if (S.spectators && S.spectators.length) {
       const li = document.createElement('li'); li.className = 'empty';
       li.innerHTML = '<span class="spect">👀 Spettatori: <b></b></span>';
-      li.querySelector('b').textContent = S.spectators.map(x => x.name).join(', ');
+      li.querySelector('b').textContent = S.spectators.map(x => x.name + (x.host ? ' ★' : '')).join(', ');
       ol.appendChild(li);
     }
     const me = S.you >= 0 ? S.seats[S.you] : null;
     $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
-    $('hostBox').hidden = !S.host;
+    const P = S.perms || [];
+    $('hostBox').hidden = !P.length;
+    $('hostTitle').textContent = S.host ? 'Solo per l\'organizzatore' + (S.you < 0 ? ' (anche da spettatore)' : '') : 'Permessi avuti dall\'organizzatore';
+    $('newGameBtn').hidden = !P.includes('newGame');
+    $('closeTableBtn').hidden = !P.includes('closeTable');
+    $('kickWrap').hidden = !P.includes('kick');
+    $('standBtn').hidden = !me;
+    $('sitDownBtn').hidden = !S.canSit;
+    $('sitBtn').hidden = !me;
+    $('rebuyBtn').hidden = !me;
+    renderDeputy();
     $('newGameBtn').disabled = !!(S.blinds && S.blinds.pendingReset);
     $('sitBtn').textContent = me && me.sitOut ? 'Torna a giocare' : 'Sit-out (salta le prossime mani)';
     const kl = $('kickList'); kl.innerHTML = '';
-    if (S.host) {
-      const people = S.seats.filter((p, i) => p && i !== S.you).map(p => ({ name: p.name, avatar: p.avatar }))
-        .concat((S.spectators || []).filter(x => !(me && x.name === me.name)));
+    if (P.includes('kick')) {
+      const people = S.seats.filter((p, i) => p && i !== S.you && !p.host).map(p => ({ name: p.name, avatar: p.avatar }))
+        .concat((S.spectators || []).filter(x => x.name !== S.myName && !x.host));
       people.forEach(x => {
         const b = document.createElement('button'); b.type = 'button';
         b.append(avImg(x.avatar), document.createTextNode('✕ ' + x.name));
@@ -767,9 +847,16 @@
     socket.emit('closeTable');
   });
   $('sitBtn').addEventListener('click', () => { const me = S.seats[S.you]; socket.emit('sitout', !(me && me.sitOut)); closeSheets(); });
+  // alzarsi: si resta a guardare (le fiches restano da parte se si torna a sedersi)
+  $('standBtn').addEventListener('click', () => {
+    if (!confirm('Lasci il tuo posto e resti a guardare la partita? Le tue fiches restano da parte: potrai tornare a sederti.')) return;
+    socket.emit('leave', { exit: false }); closeSheets();
+  });
+  // uscire: si torna alla schermata iniziale, ma si può rientrare a guardare quando si vuole
   $('leaveBtn').addEventListener('click', () => {
-    if (!confirm('Vuoi davvero lasciare il tavolo? Le tue fiches andranno perse.')) return;
-    socket.emit('leave'); roomCode = ''; store.del('pta_room'); S = null; showHome();
+    const seated = S && S.you >= 0;
+    if (!confirm((seated ? 'Lasci il tuo posto ed esci dal tavolo. ' : 'Esci dal tavolo. ') + 'Potrai rientrare a guardare quando vuoi dalla schermata iniziale (anche dopo aver chiuso il browser).')) return;
+    socket.emit('leave', { exit: true }); roomCode = ''; store.del('pta_room'); S = null; showHome();
   });
 
   // ---------- chat in basso a sinistra ----------
@@ -823,6 +910,7 @@
   let toastT;
   function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
 
+  renderBack();
   if (roomCode) { $('home').hidden = true; $('game').hidden = false; }
   connect();
 })();

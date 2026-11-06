@@ -15,6 +15,9 @@ const MAX_SEATS = 11;
 const SB_LEVELS = [5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 const MINUTE_MS = +process.env.TEST_MINUTE_MS || 60000;   // solo i collaudi accorciano il minuto
 const AVATARS = 120;
+const IDLE_HANDS = 3;              // chi resta fermo (senza sit-out) per più di 3 mani va fuori dal tavolo
+// funzioni che l'organizzatore può affidare per un po' a un altro giocatore
+const PERMS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale' };
 const store = require('./store');
 
 const app = express();
@@ -111,7 +114,7 @@ function createRoom(hostToken, settings) {
   }
   let base = levels.indexOf(Math.floor(bb / 2)); if (base < 0) base = 0;
   const room = {
-    code, hostToken, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
+    code, hostToken, deputy: null, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
     blinds: { minutes, closeBB, base, startedAt: 0, applied: base, levels, rebuy, fast },
     players: new Map(),                    // token -> { seat, name, sockets:Set }
     table: new Table({
@@ -185,6 +188,9 @@ function stateFor(room, token) {
   });
   return {
     code: room.code, you: mySeat, host: token === room.hostToken, started: room.started,
+    myName: me ? me.name : '', perms: permsOf(room, token),
+    deputy: room.deputy && room.players.get(room.deputy.token) ? { name: room.players.get(room.deputy.token).name, perms: [...room.deputy.perms] } : null,
+    canSit: canSit(room, token),
     phase: t.phase, board: t.board, pot: t.potTotal(), currentBet: t.currentBet || 0,
     toAct: t.inProgress() ? t.toAct : -1, deadline: room.deadline, now: Date.now(),
     dealer: t.dealer, sbSeat: t.sbSeat, bbSeat: t.bbSeat, handNo: t.handNo,
@@ -194,8 +200,40 @@ function stateFor(room, token) {
     log: t.log.slice(-14), logSeq: t.logSeq || 0,
     blinds: blindsInfo(room),
     spectator: !!(me && me.seat < 0),
-    spectators: [...room.players.values()].filter(p => p.seat < 0).map(p => ({ name: p.name, avatar: p.avatar || 1 })),
+    spectators: [...room.players.entries()].filter(([tk, p]) => p.seat < 0 && (p.sockets.size || tk === token))
+      .map(([tk, p]) => ({ name: p.name, avatar: p.avatar || 1, host: tk === room.hostToken })),
   };
+}
+
+// ---------- permessi: organizzatore e suo vice temporaneo ----------
+function permsOf(room, tok) {
+  if (tok === room.hostToken) return Object.keys(PERMS);
+  if (room.deputy && room.deputy.token === tok && room.players.has(tok)) return [...room.deputy.perms];
+  return [];
+}
+const can = (room, tok, perm) => !!room && permsOf(room, tok).includes(perm);
+
+// ---------- spettatori ----------
+// toglie il giocatore dal tavolo ma lo lascia nella sala: può guardare, uscire e rientrare a guardare quando vuole
+function toSpectator(room, tok) {
+  const pl = room.players.get(tok);
+  if (!pl || pl.seat < 0) return;
+  const p = room.table.seats[pl.seat];
+  if (p && p.token === tok) {
+    pl.avatar = p.avatar;
+    pl.savedBuyins = p.buyins;
+    room.table.removePlayer(pl.seat);
+    pl.savedStack = p.stack;             // le fiches restano da parte se torna a sedersi
+  }
+  pl.seat = -1;
+}
+function canSit(room, tok) {
+  const pl = room.players.get(tok);
+  if (!pl || pl.seat >= 0 || !room.table.seats.some(x => !x)) return false;
+  if (pl.leftHand && room.table.inProgress() && pl.leftHand === room.table.handNo) return false;   // aspetta la fine della mano
+  if (pl.savedStack > 0) return true;
+  if (pl.savedBuyins) return rebuyOpen(room) && regOpen(room);            // aveva finito le fiches: serve una ricarica
+  return regOpen(room);
 }
 
 function broadcast(room) {
@@ -252,11 +290,15 @@ function tick(room) {
       const L = t.legal(seat);
       const q = t.seats[seat];
       t.act(seat, L && L.canCheck ? 'check' : 'fold');
-      if (q) {
-        q.timeouts = (q.timeouts || 0) + 1;
-        if (q.timeouts >= 2 && !q.sitOutReq) {
-          q.sitOutReq = true; q.autoSitOut = true;
-          sysMsg(room, `${q.name} è inattivo: passa in sit-out (niente carte, ma paga i bui). Per rientrare: «Torna a giocare».`);
+      if (q && !q.sitOutReq) {
+        if (q.idleHand !== hand) { q.idleHand = hand; q.idleHands = (q.idleHands || 0) + 1; }
+        if (q.idleHands > IDLE_HANDS && room.players.has(q.token)) {
+          toSpectator(room, q.token);
+          room.players.get(q.token).leftHand = hand;
+          sysMsg(room, `${q.name} è rimasto fermo per più di ${IDLE_HANDS} mani senza mettersi in sit-out: esce dal tavolo e ora guarda da spettatore. Le sue fiches restano da parte: può tornare a sedersi.`);
+          room.players.get(q.token).sockets.forEach(id => io.to(id).emit('notice', 'Sei rimasto fermo troppe mani: ora guardi da spettatore. Dal menu puoi tornare a sederti.'));
+        } else if (q.idleHands === IDLE_HANDS) {
+          (room.players.get(q.token) || { sockets: [] }).sockets.forEach(id => io.to(id).emit('notice', 'Attenzione: se resti fermo anche alla prossima mano esci dal tavolo. Se devi allontanarti metti il sit-out.'));
         }
       }
       tick(room);
@@ -286,7 +328,7 @@ function startNext(room) {
     t.seats.forEach((p, i) => {
       if (!p || p.stack > 0) return;
       const pl = room.players.get(p.token);
-      if (pl) { pl.seat = -1; pl.avatar = p.avatar; }
+      if (pl) { pl.seat = -1; pl.avatar = p.avatar; pl.savedStack = 0; pl.savedBuyins = p.buyins; }
       t.seats[i] = null;
       sysMsg(room, `${p.name} ha finito le fiches: ora guarda la partita da spettatore.`);
     });
@@ -314,14 +356,15 @@ function resetGame(room) {
   t.seats.forEach((p, i) => {
     if (!p) return;
     if (p.leaving) { t.seats[i] = null; return; }
-    Object.assign(p, { stack: t.startStack, buyins: 1, sittingOut: false, sitOutReq: false, sitOut: false, autoSitOut: false, timeouts: 0, hole: [], bet: 0, total: 0,
+    Object.assign(p, { stack: t.startStack, buyins: 1, sittingOut: false, sitOutReq: false, sitOut: false, autoSitOut: false, idleHands: 0, idleHand: 0, hole: [], bet: 0, total: 0,
       folded: true, allIn: false, acted: false, inHand: false, shown: null });
   });
   const b = room.blinds;
   b.applied = b.base; b.startedAt = 0; t.sb = sbAt(room, b.base); t.bb = bbAt2(room, b.base);
   // chi era diventato spettatore torna al tavolo per la nuova partita
   for (const [tok, pl] of room.players) {
-    if (pl.seat >= 0) continue;
+    if (pl.seat >= 0 || !pl.sockets.size) continue;          // chi è uscito e non è collegato resta spettatore
+    pl.savedStack = 0; pl.savedBuyins = 0;
     const seat = t.addPlayer({ name: pl.name, token: tok, avatar: pl.avatar || 1 });
     if (seat >= 0) pl.seat = seat;
   }
@@ -379,20 +422,31 @@ io.on('connection', socket => {
       ack({ ok: true, code: r.code });
       return tick(r);
     }
-    if (pl && pl.seat < 0) {                           // spettatore che si ricollega
+    if (pl && pl.seat < 0) {                           // spettatore che si ricollega (anche dopo aver chiuso il browser)
       if (msg.avatar) pl.avatar = cleanAvatar(msg.avatar);
-      attach(r, tok); ack({ ok: true, code: r.code }); return broadcast(r);
-    }
-    if (!regOpen(r)) {
-      const c = r.blinds.closeBB;
-      return ack({ ok: false, error: c < 0 ? 'La partita a questo tavolo è già iniziata: non è prevista la registrazione tardiva.'
-        : `Le iscrizioni a questo tavolo sono chiuse: i bui hanno superato ${c / 2}/${c}.` });
+      attach(r, tok); ack({ ok: true, code: r.code, spectator: true }); return broadcast(r);
     }
     const name = cleanName(msg.name);
     if (r.table.seats.some(p => p && p.name.toLowerCase() === name.toLowerCase()) ||
         [...r.players.values()].some(p => p.name.toLowerCase() === name.toLowerCase()))
       return ack({ ok: false, error: 'Nome già usato a questo tavolo.' });
     const avatar = cleanAvatar(msg.avatar);
+    // iscrizioni chiuse o tavolo pieno: si entra comunque a guardare
+    let why = '';
+    if (msg.watch) why = 'Sei entrato a guardare.';
+    else if (!regOpen(r)) {
+      const c = r.blinds.closeBB;
+      why = c < 0 ? 'La partita è già iniziata e non è prevista la registrazione tardiva: puoi guardare da spettatore.'
+        : `Le iscrizioni sono chiuse (i bui hanno superato ${c / 2}/${c}): puoi guardare da spettatore.`;
+    } else if (!r.table.seats.some(x => !x)) why = 'Il tavolo è pieno: puoi guardare da spettatore.';
+    if (why) {
+      r.players.set(tok, { seat: -1, name, avatar, sockets: new Set(), leftAt: 0 });
+      touchPlayer(name, avatar);
+      attach(r, tok);
+      sysMsg(r, `${name} è entrato a guardare`);
+      ack({ ok: true, code: r.code, spectator: true, note: why });
+      return broadcast(r);
+    }
     const seat = r.table.addPlayer({ name, token: tok, avatar, sittingOut: r.table.inProgress() });
     if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
     r.players.set(tok, { seat, name, avatar, sockets: new Set(), leftAt: 0 });
@@ -405,6 +459,7 @@ io.on('connection', socket => {
   });
 
   const isHost = () => room && token === room.hostToken;
+  const allowed = perm => can(room, token, perm);
 
   socket.on('settings', s => {
     if (!isHost() || room.started) return;
@@ -417,7 +472,7 @@ io.on('connection', socket => {
   });
 
   socket.on('start', () => {
-    if (!isHost() || room.started) return;
+    if (!allowed('start') || room.started) return;
     room.started = true;
     room.blinds.startedAt = Date.now(); room.blinds.applied = room.blinds.base;
     const b = room.blinds;
@@ -434,7 +489,7 @@ io.on('connection', socket => {
     const pl = room.players.get(token);
     if (!pl) return;
     const p = room.table.seats[pl.seat];
-    if (room.table.act(pl.seat, String(a && a.type), a && a.amount)) { if (p) p.timeouts = 0; tick(room); }
+    if (room.table.act(pl.seat, String(a && a.type), a && a.amount)) { if (p) p.idleHands = 0; tick(room); }
   });
 
   socket.on('rebuy', () => {
@@ -450,7 +505,7 @@ io.on('connection', socket => {
   // azzera la classifica generale (solo l'organizzatore di un tavolo); prima ne salva una copia
   socket.on('resetRanking', (_, ack) => {
     if (typeof ack !== 'function') ack = () => {};
-    if (!isHost()) return ack({ ok: false, error: 'Solo l\'organizzatore del tavolo può azzerare la classifica.' });
+    if (!allowed('resetRanking')) return ack({ ok: false, error: 'Solo l\'organizzatore del tavolo (o chi ha il suo permesso) può azzerare la classifica.' });
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
     const backup = JSON.stringify({ salvata: new Date().toISOString(), classifica: stats }, null, 1);
     Object.values(stats).forEach(p => { p.mani = 0; p.vinte = 0; p.saldo = 0; p.serate = 0; });   // nomi e avatar restano
@@ -481,33 +536,36 @@ io.on('connection', socket => {
   // l'organizzatore può allontanare un giocatore o uno spettatore: non potrà rientrare a questo tavolo
   socket.on('kick', (name, ack) => {
     if (typeof ack !== 'function') ack = () => {};
-    if (!isHost()) return ack({ ok: false, error: 'Solo l\'organizzatore può allontanare un giocatore.' });
+    if (!allowed('kick')) return ack({ ok: false, error: 'Solo l\'organizzatore (o chi ha il suo permesso) può allontanare un giocatore.' });
     const r = room;
     const entry = [...r.players.entries()].find(([tok, p]) => p.name.toLowerCase() === String(name || '').toLowerCase());
     if (!entry) return ack({ ok: false, error: 'Giocatore non trovato.' });
     const [tok, pl] = entry;
     if (tok === token) return ack({ ok: false, error: 'Non puoi allontanare te stesso.' });
+    if (tok === r.hostToken) return ack({ ok: false, error: 'Non puoi allontanare l\'organizzatore.' });
     if (pl.seat >= 0) r.table.removePlayer(pl.seat);
     r.players.delete(tok);
+    if (r.deputy && r.deputy.token === tok) r.deputy = null;
     (r.banned || (r.banned = new Set())).add(tok);
     pl.sockets.forEach(id => { io.to(id).emit('kicked', { by: (r.players.get(token) || {}).name || 'L\'organizzatore' }); io.sockets.sockets.get(id)?.leave(r.code); });
-    sysMsg(r, `${pl.name} è stato allontanato dal tavolo dall'organizzatore.`);
+    const byName = (r.players.get(token) || {}).name;
+    sysMsg(r, `${pl.name} è stato allontanato dal tavolo ${isHost() ? 'dall\'organizzatore' : 'da ' + byName}.`);
     ack({ ok: true });
     tick(r);
   });
 
   socket.on('newGame', () => {
-    if (!isHost()) return;
+    if (!allowed('newGame')) return;
     if (room.table.inProgress()) {
       room.pendingReset = true;
-      sysMsg(room, 'L\'organizzatore ha chiesto una nuova partita: si riparte alla fine di questa mano.');
+      sysMsg(room, `${isHost() ? 'L\'organizzatore' : room.players.get(token).name} ha chiesto una nuova partita: si riparte alla fine di questa mano.`);
       return broadcast(room);
     }
     resetGame(room);
   });
 
   socket.on('closeTable', () => {
-    if (!isHost()) return;
+    if (!allowed('closeTable')) return;
     const r = room;
     clearTimers(r);
     io.to(r.code).emit('closed', { by: (r.players.get(token) || {}).name || 'L\'organizzatore' });
@@ -521,7 +579,7 @@ io.on('connection', socket => {
     const pl = room.players.get(token);
     const p = pl && room.table.seats[pl.seat];
     if (!p) return;
-    p.sitOutReq = !!v; p.autoSitOut = false; p.timeouts = 0;
+    p.sitOutReq = !!v; p.autoSitOut = false; p.idleHands = 0;
     if (!v) { p.sitOut = false; if (!room.table.inProgress()) p.sittingOut = p.stack === 0; }
     sysMsg(room, v ? `${p.name} è in sit-out: non riceve carte ma paga i bui.` : `${p.name} torna a giocare.`);
     broadcast(room);
@@ -556,22 +614,62 @@ io.on('connection', socket => {
     io.to(room.code).emit('chat', m);
   });
 
-  socket.on('leave', () => {
+  // lasciare il posto: si resta nella sala come spettatori (l'organizzatore resta organizzatore).
+  // Con exit si torna alla schermata iniziale: si può rientrare a guardare in qualsiasi momento.
+  socket.on('leave', opt => {
     if (!room) return;
+    const exit = !!(opt && opt.exit);
     const pl = room.players.get(token);
+    const r = room;
     if (pl) {
-      room.table.removePlayer(pl.seat);
-      room.players.delete(token);
-      sysMsg(room, `${pl.name} ha lasciato il tavolo`);
-      if (token === room.hostToken) {                 // passa il ruolo di organizzatore
-        const next = [...room.players.keys()][0];
-        if (next) { room.hostToken = next; sysMsg(room, `${room.players.get(next).name} ora è l'organizzatore`); }
-      }
+      const wasSeated = pl.seat >= 0;
+      if (wasSeated) { toSpectator(r, token); pl.leftHand = r.table.handNo; }
+      if (wasSeated) sysMsg(r, `${pl.name} ha lasciato il posto` + (exit ? ' ed è uscito (può rientrare a guardare)' : ' e ora guarda da spettatore'));
+      else if (exit) sysMsg(r, `${pl.name} ha smesso di guardare (può rientrare quando vuole)`);
+      if (exit) { pl.sockets.delete(socket.id); if (!pl.sockets.size) pl.leftAt = Date.now(); }
     }
-    socket.leave(room.code);
-    const r = room; room = null;
-    if (!r.players.size) { clearTimers(r); rooms.delete(r.code); return; }
+    if (exit) { socket.leave(r.code); room = null; }
+    r.lastSeen = Date.now();
+    if (r.started && r.table.phase === 'waiting') startNext(r);
     tick(r);
+  });
+
+  // uno spettatore torna a sedersi (con le fiches messe da parte, oppure con quelle iniziali se le iscrizioni sono aperte)
+  socket.on('sit', (_, ack) => {
+    if (typeof ack !== 'function') ack = () => {};
+    if (!room) return ack({ ok: false });
+    const r = room, pl = r.players.get(token);
+    if (!canSit(r, token)) return ack({ ok: false, error: !r.table.seats.some(x => !x) ? 'Il tavolo è pieno.' : (pl && pl.leftHand === r.table.handNo && r.table.inProgress()) ? 'Aspetta la fine di questa mano.' : 'Le iscrizioni sono chiuse: puoi solo guardare.' });
+    const fresh = !(pl.savedStack > 0);
+    const seat = r.table.addPlayer({ name: pl.name, token, avatar: pl.avatar || 1, sittingOut: r.table.inProgress(),
+      stack: fresh ? r.table.startStack : pl.savedStack, buyins: (pl.savedBuyins || 0) + (fresh ? 1 : 0) });
+    if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
+    pl.seat = seat; pl.savedStack = 0; pl.savedBuyins = 0;
+    sysMsg(r, `${pl.name} torna a sedersi al tavolo`);
+    ack({ ok: true });
+    if (r.started && !r.table.inProgress() && r.table.phase !== 'showdown') startNext(r); else broadcast(r);
+  });
+
+  // l'organizzatore affida (o toglie) per un po' alcune sue funzioni a un giocatore a scelta
+  socket.on('deputy', (msg, ack) => {
+    if (typeof ack !== 'function') ack = () => {};
+    if (!isHost()) return ack({ ok: false, error: 'Solo l\'organizzatore può dare i permessi.' });
+    const r = room;
+    const perms = [...new Set((msg && Array.isArray(msg.perms) ? msg.perms : []).filter(k => PERMS[k]))];
+    const old = r.deputy && r.players.get(r.deputy.token);
+    if (!msg || !msg.name || !perms.length) {
+      r.deputy = null;
+      if (old) sysMsg(r, `L'organizzatore ha tolto i permessi a ${old.name}.`);
+      ack({ ok: true }); return broadcast(r);
+    }
+    const entry = [...r.players.entries()].find(([, p]) => p.name.toLowerCase() === String(msg.name).toLowerCase());
+    if (!entry) return ack({ ok: false, error: 'Giocatore non trovato.' });
+    if (entry[0] === r.hostToken) return ack({ ok: false, error: 'Sei già l\'organizzatore.' });
+    if (old && r.deputy.token !== entry[0]) sysMsg(r, `${old.name} non ha più i permessi dell'organizzatore.`);
+    r.deputy = { token: entry[0], perms: new Set(perms) };
+    sysMsg(r, `L'organizzatore ha dato a ${entry[1].name} questi permessi: ${perms.map(k => PERMS[k]).join(', ')}.`);
+    ack({ ok: true });
+    broadcast(r);
   });
 
   socket.on('disconnect', () => {

@@ -523,3 +523,13 @@ input.full { margin: 6px 0 12px; }
 @media (max-width: 480px) { .seat .shown .hn { display: none; } }
 
 .app-version { text-align: center; font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+
+/* rientro da spettatore e vice organizzatore */
+.join #watchBtn { margin-top: 6px; }
+.back-box { margin-top: 10px; }
+.deputy-box { display: grid; gap: 8px; border-top: 1px solid #33261c; padding-top: 8px; }
+.deputy-box select { padding: 8px; border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; border: 1.5px solid rgba(255,255,255,.25); font: inherit; }
+.deputy-perms { display: grid; gap: 6px; }
+.deputy-perms label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.deputy-perms input { width: 18px; height: 18px; accent-color: var(--brass-hi); }
+.deputy-go { display: flex; gap: 8px; flex-wrap: wrap; }

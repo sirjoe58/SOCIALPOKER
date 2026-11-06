@@ -30,7 +30,7 @@ function bot(name, mode) {
   a.s.emit('start');
   const late = await bot('Luca', 'call'); await sleep(400);
   const r = await new Promise(x => late.s.emit('join', { code, name: 'Luca', token: late.token }, x));
-  console.log('Ingresso dopo l\'inizio:', r.error); assert(!r.ok);
+  console.log('Ingresso dopo l\'inizio:', r.error); assert(!r.ok || r.spectator);
   // aspetta l'all-in: Marco deve vedere le carte di Sergio prima che escano tutte le carte comuni
   let seenEarly = null;
   for (let i = 0; i < 200 && !seenEarly; i++) {
