@@ -9,7 +9,21 @@ on:
   workflow_dispatch:
 
 jobs:
+  # bozza di release dove le app vengono caricate direttamente (niente file temporanei di GitHub Actions)
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bozza «in preparazione» con le guide PDF
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete in-preparazione --yes --cleanup-tag || true
+          gh release create in-preparazione docs/*.pdf --draft --title "In preparazione" --notes "In preparazione" --target ${{ github.sha }}
+
   windows:
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,13 +34,15 @@ jobs:
         run: |
           npm ci
           npm run build:installer
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PokerTraAmici-Windows
-          path: desktop/dist/*.exe
-          retention-days: 7
+      - name: Carica l'installer nella bozza
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload in-preparazione desktop/dist/*.exe --clobber
 
   android:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +60,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk ../PokerTraAmici-Android.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PokerTraAmici-Android
-          path: mobile/PokerTraAmici-Android.apk
-          retention-days: 7
+      - name: Carica l'APK nella bozza
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload in-preparazione mobile/PokerTraAmici-Android.apk --clobber
 
   release:
     needs: [windows, android]
@@ -56,22 +72,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
-      - name: Aggiungi le guide PDF
-        run: |
-          cp docs/*.pdf files/
-          # versioni per Mac e iPhone tolte: niente istruzioni
-          rm -f files/Istruzioni-Mac.pdf files/Istruzioni-iPhone.pdf
       - name: Pubblica "Ultima versione"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          ls -la files
           VER=$(node -p "require('./desktop/package.json').version")
           gh release delete ultima-versione --yes --cleanup-tag || true
-          gh release create ultima-versione files/* \
+          gh release edit in-preparazione --tag ultima-versione --target ${{ github.sha }} --draft=false \
             --title "Ultima versione $VER" \
-            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk." \
-            --target ${{ github.sha }}
+            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk."
