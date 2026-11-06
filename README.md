@@ -5,8 +5,8 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
 - da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
 - **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né rientri;
-- **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 e **rientro** a scelta di chi finisce le fiches, con **metà delle fiches iniziali**, fino ai bui 25/50 o 50/100 (dopo, chi finisce le fiches resta come **spettatore**);
-- **valore della propria mano** sempre visibile e **preselezioni** Check / Check-Passa / Chiama;
+- **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 (chi entra tardi riceve **500 fiches in meno** di quelle iniziali) e **rientro** a scelta di chi finisce le fiches, con **metà delle fiches iniziali**, fino ai bui 25/50 o 50/100 (dopo, chi finisce le fiches resta come **spettatore**);
+- carte **al centro sopra ogni giocatore** e **valore della propria mano** in evidenza sotto il proprio posto e **preselezioni** Check / Check-Passa / Chiama;
 - **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi resta scollegato);
 - chi resta **fermo per più di 3 mani** senza mettersi in sit-out esce dal tavolo e guarda da spettatore (le fiches restano da parte: può tornare a sedersi);
 - **spettatori**: chi lascia il posto può restare a guardare, oppure uscire (anche chiudendo il browser) e **rientrare a guardare** quando vuole dalla schermata iniziale; si può anche entrare solo a guardare;
@@ -15,7 +15,7 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - **120 avatar** tra cui scegliere, visibili al tavolo, in chat e in classifica;
 - i **giocatori già registrati** si selezionano con un tocco dalla schermata iniziale;
 - **classifica generale** aggiornata in diretta dopo ogni mano e salvata in modo permanente (Gist GitHub);
-- grafica da sala da poker: tavolo con sponda imbottita e bordo in legno, scritta **SOCIALPOKER – Il coro canta anche d'inverno** sul panno;
+- grafica da sala da poker: tavolo con sponda imbottita e bordo in legno, scritte **SOCIALPOKER** e **Il coro canta anche d'inverno** sul panno, curve lungo il bordo interno del tavolo;
 - 8 colori del tavolo e 6 ambienti a scelta, effetti sonori in stile cartone animato;
 - avatar cartoon o foto personale;
 - chat in basso a sinistra che si richiude da sola dopo l'invio, con frasi rapide ed emoji.

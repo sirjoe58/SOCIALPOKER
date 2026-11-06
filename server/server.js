@@ -146,12 +146,15 @@ function regOpen(room) {
   return bbAt2(room, levelIdx(room)) <= b.closeBB;
 }
 const rebuyOpen = room => room.blinds.rebuy && (!room.started || !room.blinds.minutes || bbAt2(room, levelIdx(room)) <= room.blinds.rebuyBB);
+// chi si iscrive a partita iniziata (registrazione tardiva) riceve 500 fiches in meno di quelle iniziali
+// (con 500 fiches iniziali: la metà, per non entrare a zero)
+const lateStack = room => { const s = room.table.startStack; return room.started ? Math.max(s - 500, Math.floor(s / 2)) : s; };
 const rebuyAmount = room => Math.max(1, Math.floor(room.table.startStack / 2));   // si rientra con metà delle fiches iniziali
 function blindsInfo(room) {
   const b = room.blinds, i = levelIdx(room), last = i >= b.levels.length - 1;
   return {
     minutes: b.minutes, closeBB: b.closeBB, closeSB: b.closeBB / 2, regOpen: regOpen(room), rebuyOpen: rebuyOpen(room),
-    rebuy: b.rebuy, rebuyBB: b.rebuyBB, rebuyAmount: rebuyAmount(room), fast: b.fast,
+    rebuy: b.rebuy, rebuyBB: b.rebuyBB, rebuyAmount: rebuyAmount(room), lateStack: Math.max(room.table.startStack - 500, Math.floor(room.table.startStack / 2)), fast: b.fast,
     pendingSb: sbAt(room, i), pendingBb: bbAt2(room, i),          // bui che partono dalla prossima mano
     nextSb: b.minutes && !last ? sbAt(room, i + 1) : 0, nextBb: b.minutes && !last ? bbAt2(room, i + 1) : 0,
     levelEndsAt: b.minutes && room.started && b.startedAt && !last ? b.startedAt + (i - b.base + 1) * b.minutes * MINUTE_MS : 0,
@@ -453,12 +456,13 @@ io.on('connection', socket => {
       ack({ ok: true, code: r.code, spectator: true, note: why });
       return broadcast(r);
     }
-    const seat = r.table.addPlayer({ name, token: tok, avatar, sittingOut: r.table.inProgress() });
+    const late = r.started, stack = lateStack(r);
+    const seat = r.table.addPlayer({ name, token: tok, avatar, sittingOut: r.table.inProgress(), stack });
     if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });
     r.players.set(tok, { seat, name, avatar, sockets: new Set(), leftAt: 0 });
     touchPlayer(name, avatar);
     attach(r, tok);
-    sysMsg(r, `${name} si è seduto al tavolo`);
+    sysMsg(r, late ? `${name} si è seduto al tavolo con ${stack} fiches (registrazione tardiva)` : `${name} si è seduto al tavolo`);
     ack({ ok: true, code: r.code });
     if (r.started && !r.table.inProgress() && r.table.phase !== 'showdown') startNext(r);
     else broadcast(r);
@@ -485,7 +489,7 @@ io.on('connection', socket => {
     sysMsg(room, 'La partita è iniziata. Buona fortuna!' +
       (b.fast ? ` Tavolo veloce: i bui raddoppiano ogni ${b.minutes} minuti, niente registrazione tardiva né ricariche.`
         : (b.minutes ? ` I bui salgono ogni ${b.minutes} minuti` : '') +
-          (b.closeBB > 0 ? `; registrazione tardiva fino ai bui ${b.closeBB / 2}/${b.closeBB}` : '') +
+          (b.closeBB > 0 ? `; registrazione tardiva fino ai bui ${b.closeBB / 2}/${b.closeBB} con ${blindsInfo(room).lateStack} fiches` : '') +
           (b.rebuy ? `; chi finisce le fiches può rientrare con ${rebuyAmount(room)} fiches (metà) fino ai bui ${b.rebuyBB / 2}/${b.rebuyBB}.` : '; niente rientri: chi finisce le fiches guarda da spettatore.')));
     startNext(room);
   });
@@ -647,7 +651,7 @@ io.on('connection', socket => {
     const r = room, pl = r.players.get(token);
     if (!canSit(r, token)) return ack({ ok: false, error: !r.table.seats.some(x => !x) ? 'Il tavolo è pieno.' : (pl && pl.leftHand === r.table.handNo && r.table.inProgress()) ? 'Aspetta la fine di questa mano.' : (pl && pl.savedBuyins) ? 'I rientri sono chiusi: puoi solo guardare.' : 'Le iscrizioni sono chiuse: puoi solo guardare.' });
     const kept = pl.savedStack > 0, busted = !kept && pl.savedBuyins > 0;
-    const stack = kept ? pl.savedStack : busted ? rebuyAmount(r) : r.table.startStack;
+    const stack = kept ? pl.savedStack : busted ? rebuyAmount(r) : lateStack(r);
     const seat = r.table.addPlayer({ name: pl.name, token, avatar: pl.avatar || 1, sittingOut: r.table.inProgress(), stack,
       invested: kept ? pl.savedInvested : (pl.savedInvested || 0) + stack, buyins: (pl.savedBuyins || 0) + (kept ? 0 : 1) });
     if (seat < 0) return ack({ ok: false, error: 'Il tavolo è pieno.' });

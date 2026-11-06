@@ -509,8 +509,30 @@
     const e = 2 / 3.2, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
     return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
-  let resultShown = 0, champShown = false;
+  let resultShown = 0, champShown = false, prevSeatCards = '';
+  // scritte stampate sul panno: seguono il bordo interno del tavolo (sotto SOCIALPOKER, sopra il motto)
+  let feltKey = '';
+  function renderFeltPrint() {
+    const felt = document.querySelector('.felt'), box = document.querySelector('.felt-print');
+    if (!felt || !box) return;
+    const w = felt.clientWidth, h = felt.clientHeight; if (!w || !h) return;
+    const land = matchMedia('(orientation: landscape)').matches;
+    const key = `${w}x${h}${land}`; if (key === feltKey) return; feltKey = key;
+    const rx = (land ? 0.3 : 0.5) * w, ry = (land ? 0.5 : 0.3) * h;
+    const nameSize = Math.max(22, Math.min(46, Math.min(w, h) * 0.085)), mottoSize = Math.max(13, Math.min(22, Math.min(w, h) * 0.046));
+    const dB = Math.min(w, h) * 0.17 + nameSize * 0.5, dT = Math.min(w, h) * 0.15 + mottoSize * 0.5;   // lontano dai posti e dalle tue carte
+    const f = n => n.toFixed(1);
+    const bottom = d => `M${f(d)},${f(h / 2)} L${f(d)},${f(Math.max(h / 2, h - ry))} A${f(rx - d)},${f(ry - d)} 0 0 0 ${f(rx)},${f(h - d)} L${f(w - rx)},${f(h - d)} A${f(rx - d)},${f(ry - d)} 0 0 0 ${f(w - d)},${f(Math.max(h / 2, h - ry))} L${f(w - d)},${f(h / 2)}`;
+    const top = d => `M${f(d)},${f(h / 2)} L${f(d)},${f(Math.min(h / 2, ry))} A${f(rx - d)},${f(ry - d)} 0 0 1 ${f(rx)},${f(d)} L${f(w - rx)},${f(d)} A${f(rx - d)},${f(ry - d)} 0 0 1 ${f(w - d)},${f(Math.min(h / 2, ry))} L${f(w - d)},${f(h / 2)}`;
+    box.innerHTML = `<svg class="fp-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+      <defs><path id="fpB" d="${bottom(dB)}"/><path id="fpT" d="${top(dT)}"/></defs>
+      <text class="fp-name" style="font-size:${f(nameSize)}px;letter-spacing:${w < 420 ? '.1em' : '.22em'}" dominant-baseline="central"><textPath href="#fpB" startOffset="50%" text-anchor="middle">SOCIALPOKER</textPath></text>
+      <text class="fp-motto" style="font-size:${f(mottoSize)}px" dominant-baseline="central"><textPath href="#fpT" startOffset="50%" text-anchor="middle">Il coro canta anche d'inverno</textPath></text>
+    </svg>`;
+  }
+
   function renderSeats() {
+    renderFeltPrint();
     const wrap = $('seats'); wrap.innerHTML = '';
     const g = geometry(); if (!g.W) return;
     const compact = S.seats.filter(Boolean).length >= 8, small = g.W < 520;
@@ -518,6 +540,10 @@
     const winners = new Set();
     if (S.result) S.result.pots.forEach(p => p.winners.forEach(w => winners.add(w)));
     const newResult = S.result && resultShown !== S.handNo;
+    const winCards = new Set();
+    if (S.result && S.result.showdown) S.result.pots.forEach(q => q.winners.forEach(w => { const sh = S.seats[w] && S.seats[w].shown; if (sh) sh.cards.forEach(c => winCards.add(c)); }));
+    const meSeat = S.you >= 0 ? S.seats[S.you] : null, myKey = meSeat ? meSeat.cards.join() : '';
+    const myDeal = myKey !== prevSeatCards; prevSeatCards = myKey;
     if (newResult) resultShown = S.handNo;
     S.seats.forEach((p, i) => {
       if (!p) return;
@@ -536,11 +562,24 @@
       const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? 'All-in' : fmt(p.stack);
       plate.append(nm, st);
       el.append(ava, plate);
-      if (p.shown && i !== S.you) { const s = document.createElement('div'); s.className = 'shown'; s.textContent = p.shown.name; el.appendChild(s); }
-      else if ((p.showed || p.exposed) && i !== S.you && p.cards.length === 2 && p.cards[0] !== '??') {
-        const s = document.createElement('div'); s.className = 'shown';
-        s.innerHTML = (p.showed ? '<span class="showtag">Mostra</span> ' : '') + '<span class="hn"></span>'; s.querySelector('.hn').textContent = handName(p.cards.concat(S.board));
+      // valore della mano, ben visibile sotto la targhetta del giocatore
+      let hv = '', tag = '';
+      if (i === S.you && p.cards.length === 2 && !(p.folded && S.phase !== 'waiting')) hv = p.shown ? p.shown.name : handName(p.cards.concat(S.board));
+      else if (p.shown) hv = p.shown.name;
+      else if ((p.showed || p.exposed) && p.cards.length === 2 && p.cards[0] !== '??') { hv = handName(p.cards.concat(S.board)); if (p.showed) tag = 'Mostra'; }
+      if (hv || tag) {
+        const s = document.createElement('div'); s.className = 'hv' + (i === S.you ? ' mine' : '');
+        if (tag) { const t = document.createElement('span'); t.className = 'showtag'; t.textContent = tag; s.appendChild(t); }
+        if (hv) { const t = document.createElement('span'); t.textContent = hv; s.appendChild(t); }
         el.appendChild(s);
+      }
+      // carte: al centro, sopra l'avatar del giocatore (anche le tue)
+      if (p.cards.length) {
+        el.classList.add('has-cards');
+        const c = document.createElement('div'); c.className = 'hole' + (i === S.you ? ' mine' : '');
+        const dim = p.inHand && p.folded && S.phase !== 'waiting';
+        p.cards.forEach(cc => c.appendChild(cardEl(cc, (dim ? 'dim' : '') + (winCards.size && winCards.has(cc) ? ' win' : '') + (i === S.you && myDeal ? ' deal' : ''))));
+        el.appendChild(c);
       }
       const bd = badges.get(i);
       if (bd && bd.until > Date.now() && !winners.has(i)) { const x = document.createElement('div'); x.className = 'badge ' + (bd.cls || ''); x.textContent = bd.text; el.appendChild(x); }
@@ -549,16 +588,6 @@
         const gn = document.createElement('div'); gn.className = 'gain'; gn.textContent = '+' + fmt(amt); el.appendChild(gn);
       }
       wrap.appendChild(el);
-      // carte: sotto chi è in alto, di fianco a chi è ai lati, sopra chi è in basso
-      if (i !== S.you && p.cards.length) {
-        const D = (compact ? (small ? 46 : 60) : (small ? 54 : 72));
-        const c = document.createElement('div'); c.className = 'seat-cards';
-        if (small && Math.abs(dx) > 0.8) {          // telefono: chi siede ai lati ha le carte sotto la targhetta, lontane dal centro
-          c.style.left = pos.x + dx * 18 + 'px'; c.style.top = pos.y + (compact ? 44 : 54) + 'px';
-        } else { c.style.left = pos.x + dx * D * 1.15 + 'px'; c.style.top = pos.y + dy * D + 'px'; }
-        p.cards.forEach(cc => c.appendChild(cardEl(cc)));
-        wrap.appendChild(c);
-      }
       if (S.dealer === i && S.handNo) {
         const d = document.createElement('div'); d.className = 'dbtn'; d.textContent = 'D';
         const D = compact ? 44 : 56, px = -dy, py = dx;           // di lato rispetto alla direzione del centro
@@ -578,17 +607,11 @@
 
   function renderMe() {
     const me = S.you >= 0 ? S.seats[S.you] : null;
-    const mc = $('myCards'); const key = me ? me.cards.join() : '';
-    if (key !== prevMyCards) {
-      mc.innerHTML = '';
-      if (me) me.cards.forEach(c => mc.appendChild(cardEl(c, 'deal')));
-      prevMyCards = key;
-    }
-    mc.querySelectorAll('.card').forEach(c => c.classList.toggle('dim', !!(me && me.folded && S.phase !== 'waiting')));
+    $('myCards').hidden = true;                 // le tue carte ora sono sul tuo posto al tavolo
     const info = $('myInfo');
     if (!me) {
       info.innerHTML = '<b>Spettatore</b><span class="net"></span>';
-      info.querySelector('.net').textContent = S.canSit ? 'Le tue fiches sono da parte: puoi tornare a sederti quando vuoi.' : (S.started ? 'Stai guardando la partita. Rientri al tavolo con la prossima partita.' : 'Stai guardando.');
+      info.querySelector('.net').textContent = S.canSit ? 'Puoi tornare a sederti quando vuoi.' : 'Stai guardando la partita.';
       if (S.canSit) {
         const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sitout on';
         sb.textContent = '🪑 Torna a sederti';
@@ -596,8 +619,7 @@
       }
     } else {
       const net = me.net;
-      const hv = me.cards.length && !me.folded ? handName(me.cards.concat(S.board)) : '';
-      info.innerHTML = `<b>${fmt(me.stack)}</b>` + (hv ? `<span class="made">${hv}</span>` : '') +
+      info.innerHTML = `<b>${fmt(me.stack)}</b>` +
         `<span class="net">${net >= 0 ? '+' : ''}${fmt(net)} nella serata</span>`;
       const so = document.createElement('button'); so.type = 'button';
       so.className = 'sitout' + (me.sitOut || me.sittingOut ? ' on' : '');
@@ -754,8 +776,8 @@
   function renderDeputy() {
     const box = $('deputyBox'); box.hidden = !S.host;
     if (!S.host) return;
-    const others = S.seats.filter((p, i) => p && i !== S.you).map(p => p.name)
-      .concat((S.spectators || []).map(x => x.name).filter(n => n !== S.myName));
+    const others = [...new Set(S.seats.filter((p, i) => p && i !== S.you).map(p => p.name)
+      .concat((S.spectators || []).map(x => x.name).filter(n => n !== S.myName)))];
     const cur = S.deputy;
     $('deputyNow').textContent = cur ? `Ora: ${cur.name} — ${cur.perms.map(k => PERM_LABELS[k]).join(', ')}` : 'Nessun vice al momento.';
     $('deputyRevoke').hidden = !cur;
@@ -813,7 +835,8 @@
     const kl = $('kickList'); kl.innerHTML = '';
     if (P.includes('kick')) {
       const people = S.seats.filter((p, i) => p && i !== S.you && !p.host).map(p => ({ name: p.name, avatar: p.avatar }))
-        .concat((S.spectators || []).filter(x => x.name !== S.myName && !x.host));
+        .concat((S.spectators || []).filter(x => x.name !== S.myName && !x.host))
+        .filter((x, i, a) => a.findIndex(y => y.name === x.name) === i);       // chi si è appena alzato non compare due volte
       people.forEach(x => {
         const b = document.createElement('button'); b.type = 'button';
         b.append(avImg(x.avatar), document.createTextNode('✕ ' + x.name));

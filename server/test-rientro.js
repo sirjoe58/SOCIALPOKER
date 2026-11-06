@@ -26,6 +26,13 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (!f()) { if
   await until(() => a.state);
   assert.strictEqual(a.state.blinds.rebuyBB, 50); assert.strictEqual(a.state.blinds.rebuyAmount, 500);
   a.s.emit('start');
+  // registrazione tardiva: 500 fiches in meno
+  const t = await bot('Tardi'); t.auto = false;
+  await new Promise(r => t.s.emit('join', { code, name: 'Tardi', token: t.token }, r));
+  await until(() => t.state && t.state.you >= 0);
+  console.log('Registrazione tardiva con 1000 fiches iniziali:', t.state.seats[t.state.you].stack, 'fiches, saldo', t.state.seats[t.state.you].net);
+  assert.strictEqual(t.state.seats[t.state.you].stack, 500); assert.strictEqual(t.state.seats[t.state.you].net, 0);
+  t.s.emit('leave', { exit: true }); await sleep(100);
   // tutti all-in: qualcuno finisce le fiches subito
   const broke = () => all.find(x => x.state && x.state.you >= 0 && x.state.seats[x.state.you].stack === 0 && x.state.phase === 'showdown');
   await until(() => broke());
