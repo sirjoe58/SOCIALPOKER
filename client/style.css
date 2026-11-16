@@ -571,3 +571,20 @@ input.full { margin: 6px 0 12px; }
 .look-room { border-top: 1px solid #33261c; margin-top: 12px; padding-top: 4px; }
 .look-room .deputy-go { margin-top: 6px; }
 body { background-attachment: fixed; }
+
+
+/* frasi rapide della chat: vanno a capo e scorrono in verticale */
+.quick { flex-wrap: wrap; max-height: 112px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+
+/* oggetti da lanciare */
+.throw-menu { position: fixed; z-index: 60; background: #2b1c14; border: 1px solid var(--brass-hi); border-radius: 14px; padding: 8px 10px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.6); max-width: calc(100vw - 16px); }
+.tm-head { font-weight: 700; font-size: 13px; color: var(--brass-hi); text-align: center; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 232px; }
+.tm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tm-grid button { background: #3a2c20; border: 0; border-radius: 10px; font-size: 26px; line-height: 1; padding: 7px 0; width: 52px; }
+.tm-grid button:active { background: #5a4430; transform: scale(.94); }
+.flyer, .splat { position: fixed; z-index: 70; pointer-events: none; font-size: 34px; line-height: 1; transform: translate(-50%, -50%); text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.splat { font-size: 44px; animation: splat-in .25s ease-out, splat-out .5s ease-in 2.1s forwards; }
+.splat::before { content: ''; position: absolute; left: 50%; top: 50%; width: 78px; height: 78px; transform: translate(-50%, -50%); border-radius: 46% 54% 52% 48% / 55% 45% 55% 45%; background: radial-gradient(circle, var(--c) 0%, transparent 70%); opacity: .75; z-index: -1; }
+@keyframes splat-in { from { transform: translate(-50%, -50%) scale(.4); } 60% { transform: translate(-50%, -50%) scale(1.35); } to { transform: translate(-50%, -50%) scale(1); } }
+@keyframes splat-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .splat { animation: none; } }

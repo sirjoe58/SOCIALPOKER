@@ -102,6 +102,9 @@ app.get('/avatar/:id', (req, res) => {
   res.send(Buffer.from(b64, 'base64'));
 });
 
+// ---------- oggetti da lanciare ----------
+const THROW_ITEMS = new Set(['pomodoro', 'uovo', 'torta', 'banana', 'cacca', 'scarpa', 'pugno', 'pizza', 'birra', 'rosa', 'bacio', 'spaghetti']);
+
 // ---------- tavoli ----------
 const rooms = new Map();
 function newCode() {
@@ -128,14 +131,18 @@ function createRoom(hostToken, settings) {
   let maxSeats = clampInt(settings.maxSeats, 2, MAX_SEATS, MAX_SEATS);
   // livelli: normali (10/20, 15/30, 25/50, 50/100…) oppure, al tavolo veloce, bui che raddoppiano
   let levels = SB_LEVELS;
+  let lateMinutes = 0;
   if (fast) {
     minutes = 5; closeBB = -1; rebuy = false; rebuyBB = 0; maxSeats = Math.min(maxSeats, 6);
     const sb0 = Math.max(1, Math.floor(bb / 2)); levels = Array.from({ length: 16 }, (_, k) => sb0 * 2 ** k);
+    // registrazione tardiva a scelta anche al tavolo veloce: per i primi N livelli (5 minuti ciascuno), 0 = nessuna
+    const n = clampInt(settings.closeLevels, 0, 4, 0);
+    if (n > 0) { closeBB = sb0 * 2 * 2 ** (n - 1); lateMinutes = n * minutes; }
   }
   let base = levels.indexOf(Math.floor(bb / 2)); if (base < 0) base = 0;
   const room = {
     code, hostToken, deputy: null, started: false, chat: [], timers: {}, deadline: 0, recordedHand: 0,
-    blinds: { minutes, closeBB, base, startedAt: 0, applied: base, levels, rebuy, rebuyBB, fast },
+    blinds: { minutes, closeBB, base, startedAt: 0, applied: base, levels, rebuy, rebuyBB, fast, lateMinutes },
     players: new Map(),                    // token -> { seat, name, sockets:Set }
     table: new Table({
       maxSeats,
@@ -171,7 +178,7 @@ function blindsInfo(room) {
   const b = room.blinds, i = levelIdx(room), last = i >= b.levels.length - 1;
   return {
     minutes: b.minutes, closeBB: b.closeBB, closeSB: b.closeBB / 2, regOpen: regOpen(room), rebuyOpen: rebuyOpen(room),
-    rebuy: b.rebuy, rebuyBB: b.rebuyBB, rebuyAmount: rebuyAmount(room), lateStack: Math.max(room.table.startStack - 500, Math.floor(room.table.startStack / 2)), fast: b.fast,
+    rebuy: b.rebuy, rebuyBB: b.rebuyBB, rebuyAmount: rebuyAmount(room), lateStack: Math.max(room.table.startStack - 500, Math.floor(room.table.startStack / 2)), fast: b.fast, lateMinutes: b.lateMinutes || 0,
     pendingSb: sbAt(room, i), pendingBb: bbAt2(room, i),          // bui che partono dalla prossima mano
     nextSb: b.minutes && !last ? sbAt(room, i + 1) : 0, nextBb: b.minutes && !last ? bbAt2(room, i + 1) : 0,
     levelEndsAt: b.minutes && room.started && b.startedAt && !last ? b.startedAt + (i - b.base + 1) * b.minutes * MINUTE_MS : 0,
@@ -504,7 +511,8 @@ io.on('connection', socket => {
     room.blinds.startedAt = Date.now(); room.blinds.applied = room.blinds.base;
     const b = room.blinds;
     sysMsg(room, 'La partita è iniziata. Buona fortuna!' +
-      (b.fast ? ` Tavolo veloce: i bui raddoppiano ogni ${b.minutes} minuti, niente registrazione tardiva né ricariche.`
+      (b.fast ? ` Tavolo veloce: i bui raddoppiano ogni ${b.minutes} minuti` +
+        (b.closeBB > 0 ? `; registrazione tardiva per i primi ${b.lateMinutes} minuti (fino ai bui ${b.closeBB / 2}/${b.closeBB}) con ${blindsInfo(room).lateStack} fiches, niente ricariche.` : ', niente registrazione tardiva né ricariche.')
         : (b.minutes ? ` I bui salgono ogni ${b.minutes} minuti` : '') +
           (b.closeBB > 0 ? `; registrazione tardiva fino ai bui ${b.closeBB / 2}/${b.closeBB} con ${blindsInfo(room).lateStack} fiches` : '') +
           (b.rebuy ? `; chi finisce le fiches può rientrare con ${rebuyAmount(room)} fiches (metà) fino ai bui ${b.rebuyBB / 2}/${b.rebuyBB}.` : '; niente rientri: chi finisce le fiches guarda da spettatore.')));
@@ -628,6 +636,23 @@ io.on('connection', socket => {
     if (p) p.avatar = pl.avatar;
     touchPlayer(pl.name, pl.avatar);
     broadcast(room);
+  });
+
+  // oggetti da lanciare a un avversario (come su PokerStars): solo tra giocatori seduti, al massimo uno ogni 1,5 secondi
+  socket.on('throw', msg => {
+    if (!room || !msg) return;
+    const pl = room.players.get(token);
+    if (!pl || pl.seat < 0 || !room.table.seats[pl.seat]) return;
+    const item = String(msg.item || '');
+    if (!THROW_ITEMS.has(item)) return;
+    const to = Math.floor(Number(msg.to));
+    const target = room.table.seats[to];
+    if (!target || to === pl.seat) return;
+    const now = Date.now();
+    if (now - (pl.lastThrow || 0) < 1500) return socket.emit('notice', 'Piano con i lanci: aspetta un attimo!');
+    pl.lastThrow = now;
+    room.lastSeen = now;
+    io.to(room.code).emit('throw', { from: pl.seat, to, item, fromName: pl.name, toName: target.name });
   });
 
   socket.on('chat', text => {

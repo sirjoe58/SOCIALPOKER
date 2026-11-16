@@ -4,7 +4,7 @@ Texas Hold'em No-Limit da giocare online con gli amici, **solo su invito** e **c
 Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 
 - da **2 a 11 giocatori** per tavolo: si può partire in due e il tavolo si allarga man mano che arrivano gli altri;
-- **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, niente registrazione tardiva né rientri;
+- **tavolo veloce**: massimo 6 giocatori, bui che raddoppiano ogni 5 minuti, **registrazione tardiva a scelta** (nessuna, oppure per i primi 5, 10 o 15 minuti; chi entra tardi riceve 500 fiches in meno), niente rientri;
 - **bui crescenti** (timer da 5 a 15 minuti) con **registrazione tardiva** fino ai bui 25/50 o 50/100 (chi entra tardi riceve **500 fiches in meno** di quelle iniziali) e **rientro** a scelta di chi finisce le fiches, con **metà delle fiches iniziali**, fino ai bui 25/50 o 50/100 (dopo, chi finisce le fiches resta come **spettatore**);
 - carte **al centro sopra ogni giocatore** e **valore della propria mano** in evidenza sotto il proprio posto e **preselezioni** Check / Check-Passa / Chiama;
 - **Mostra le carte** a fine mano, **sit-out** (niente carte ma si pagano i bui; automatico per chi resta scollegato);
@@ -18,7 +18,8 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - grafica da sala da poker: tavolo con sponda imbottita e bordo in legno, scritte **SOCIALPOKER** e **Il coro canta anche d'inverno** sul panno, curve lungo il bordo interno del tavolo;
 - 8 colori del tavolo e 12 ambienti a scelta, oppure **le proprie foto** come panno o sfondo; l'organizzatore può far vedere **a tutti** il suo tavolo (anche con le sue foto); effetti sonori in stile cartone animato;
 - avatar cartoon o foto personale;
-- chat in basso a sinistra che si richiude da sola dopo l'invio, con frasi rapide ed emoji.
+- chat in basso a sinistra che si richiude da sola dopo l'invio, con tante **frasi rapide** (comprese quelle del coro) ed emoji;
+- **oggetti da lanciare agli avversari** (pomodoro, uovo, torta, banana, spaghetti…): tocca un giocatore seduto al tavolo e scegli l'oggetto, vola fino a lui e si spiaccica, con i suoni; solo tra giocatori seduti e al massimo un lancio ogni 1,5 secondi.
 
 ## Guide in PDF
 

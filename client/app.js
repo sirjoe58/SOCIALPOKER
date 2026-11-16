@@ -278,6 +278,7 @@
       render();
     });
     socket.on('chat', m => addChat(m, true));
+    socket.on('throw', t => onThrow(t));
     socket.on('chatHistory', list => { $('chatList').innerHTML = ''; list.forEach(m => addChat(m, false)); });
     socket.on('classifica', list => { live = list || []; renderLive(); });
     socket.on('notice', t => toast(t));
@@ -348,7 +349,7 @@
     socket.emit('create', {
       name: myName(), token, avatar: myAvatar,
       settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
-        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, rebuyBB: +$('setRebuy').value, mode: tableMode },
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, closeLevels: +$('setCloseFast').value, rebuyBB: +$('setRebuy').value, mode: tableMode },
     }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
   });
   function enterRoom(code) {
@@ -1018,7 +1019,78 @@
   // dopo l'invio la chat si richiude da sola
   const sendChat = t => { t = t.trim(); if (!t) return; socket.emit('chat', t); setTimeout(closeChat, 250); };
   $('chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('chatInput').value); $('chatInput').value = ''; });
+  // frasi rapide (le prime cinque sono quelle del coro)
+  const PHRASES = [
+    'BOIA CHE CULO', "POPÒ DI BUOROTTO", "POPÒ DI PRETE", "CHIAMATELI 'ULI", "O DOVE VAI A CAA?",
+    'Bella mano! 👏', 'Dai, muoviti 😄', 'Che fortuna…', 'Ciao a tutti 👋', 'Il coro canta! 🎶', 'Ultima mano e vado',
+    'Tutto dentro! 🔥', 'Pago per vedere 👀', 'Bluffi, eh? 🤨', 'Fortunello! 🍀', 'Così non vale!',
+    'Che sfortuna…', 'Mi hai fregato!', 'Bravo! 👏', 'Torno subito', 'Sto pensando… 🤔', 'Ehi, ci sei? 😴',
+    'Ancora tu?!', 'Buona fortuna 🍀', 'Chi perde paga la cena 🍝', 'Offro io il caffè ☕', 'Grazie e arrivederci 👋',
+  ];
+  PHRASES.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; $('quick').appendChild(b); });
   document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => sendChat(b.textContent)));
+
+  // ---------- oggetti da lanciare agli avversari (tocca un giocatore al tavolo) ----------
+  const THROWS = [
+    ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
+    ['cacca', '💩', '#6b4423'], ['scarpa', '👟', '#9aa7b5'], ['pugno', '🥊', '#e8e8e8'], ['pizza', '🍕', '#e07a2e'],
+    ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
+  ];
+  const throwInfo = Object.fromEntries(THROWS.map(([k, e, c]) => [k, { e, c }]));
+  function closeThrowMenu() { $('throwMenu').hidden = true; }
+  function openThrowMenu(seatEl, i) {
+    const target = S && S.seats[i]; if (!target) return;
+    const m = $('throwMenu'); m.innerHTML = '';
+    const h = document.createElement('div'); h.className = 'tm-head'; h.textContent = 'Lancia a ' + target.name;
+    const grid = document.createElement('div'); grid.className = 'tm-grid';
+    THROWS.forEach(([k, e]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', k);
+      b.addEventListener('click', ev => { ev.stopPropagation(); socket.emit('throw', { to: i, item: k }); closeThrowMenu(); });
+      grid.appendChild(b);
+    });
+    m.append(h, grid); m.hidden = false;
+    const r = seatEl.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    let x = r.left + r.width / 2 - mw / 2, y = r.top - mh - 8;
+    if (y < 8) y = r.bottom + 8;
+    m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, x)) + 'px';
+    m.style.top = Math.max(8, Math.min(innerHeight - mh - 8, y)) + 'px';
+    Sfx.click();
+  }
+  $('seats').addEventListener('click', e => {
+    const el = e.target.closest('.seat'); if (!el || !S || S.you < 0) return;
+    const i = +el.dataset.seat;
+    if (i === S.you || !S.seats[i]) return;
+    e.stopPropagation(); openThrowMenu(el, i);
+  });
+  document.addEventListener('click', e => { if (!$('throwMenu').hidden && !e.target.closest('#throwMenu')) closeThrowMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeThrowMenu(); });
+
+  // l'oggetto vola dall'avatar di chi lo lancia a quello di chi lo riceve, poi si spiaccica
+  function onThrow({ from, to, item, fromName, toName }) {
+    const info = throwInfo[item]; if (!info) return;
+    const a = document.querySelector(`.seat[data-seat="${from}"] .ava`), b = document.querySelector(`.seat[data-seat="${to}"] .ava`);
+    addChat({ sys: true, text: `${fromName} lancia ${info.e} a ${toName}` }, false);
+    if (!a || !b) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, x1 = rb.left + rb.width / 2, y1 = rb.top + rb.height / 2;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mk = (cls, x, y) => { const d = document.createElement('div'); d.className = cls; d.textContent = info.e; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); return d; };
+    const splat = () => {
+      Sfx.splat();
+      const sp = mk('splat', x1, y1); sp.style.setProperty('--c', info.c);
+      setTimeout(() => sp.remove(), 2600);
+    };
+    if (still) return splat();
+    Sfx.whoosh();
+    const f = mk('flyer', x0, y0);
+    const dur = 650;
+    const anim = f.animate([
+      { transform: 'translate(-50%,-50%) scale(.6) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${(x1 - x0) / 2}px), calc(-50% + ${(y1 - y0) / 2 - 60}px)) scale(1.5) rotate(360deg)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(1) rotate(720deg)`, opacity: 1 },
+    ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+    anim.onfinish = () => { f.remove(); splat(); };
+  }
   document.querySelectorAll('.emoji button').forEach(b => b.addEventListener('click', () => { $('chatInput').value += b.textContent; $('chatInput').focus(); }));
 
   // ---------- varie ----------

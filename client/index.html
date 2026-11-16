@@ -78,7 +78,9 @@
             <select id="setClose"><option value="50">25/50</option><option value="100" selected>50/100</option><option value="-1">No (dopo l'inizio non entra nessuno)</option></select></label>
           <label class="field small wide-all normal-only"><span>Chi finisce le fiches può rientrare con metà delle fiches iniziali</span>
             <select id="setRebuy"><option value="50">Sì, fino ai bui 25/50</option><option value="100" selected>Sì, fino ai bui 50/100</option><option value="0">No: chi finisce le fiches guarda da spettatore</option></select></label>
-          <p class="create-note wide-all fast-only" hidden>⚡ <b>Tavolo veloce</b>: massimo 6 giocatori, i bui <b>raddoppiano ogni 5 minuti</b> (10/20, 20/40, 40/80…). Niente registrazione tardiva e niente rientri: chi finisce le fiches resta a guardare da spettatore.</p>
+          <label class="field small wide-all fast-only" hidden><span>Registrazione tardiva (chi arriva tardi ha 500 fiches in meno)</span>
+            <select id="setCloseFast"><option value="0" selected>No (dopo l'inizio non entra nessuno)</option><option value="1">Sì, per i primi 5 minuti</option><option value="2">Sì, per i primi 10 minuti</option><option value="3">Sì, per i primi 15 minuti</option></select></label>
+          <p class="create-note wide-all fast-only" hidden>⚡ <b>Tavolo veloce</b>: massimo 6 giocatori, i bui <b>raddoppiano ogni 5 minuti</b> (10/20, 20/40, 40/80…). La registrazione tardiva è a scelta; niente rientri: chi finisce le fiches resta a guardare da spettatore.</p>
           <button id="createBtn" class="btn brass wide" type="button">Crea il tavolo</button>
         </div>
       </details>
@@ -155,10 +157,7 @@
     <div id="chatPanel" class="chat-panel" hidden>
       <div class="chat-head"><b>Chat del tavolo</b><button id="chatClose" class="icon-btn small" aria-label="Chiudi chat">✕</button></div>
       <ol id="chatList" class="chat-list"></ol>
-      <div class="quick">
-        <button>Bella mano! 👏</button><button>Dai, muoviti 😄</button><button>Che fortuna…</button>
-        <button>Ciao a tutti 👋</button><button>Il coro canta! 🎶</button><button>Ultima mano e vado</button>
-      </div>
+      <div id="quick" class="quick"></div>
       <div class="emoji"><button>😂</button><button>😎</button><button>😱</button><button>🤔</button><button>🍀</button><button>🔥</button><button>💸</button><button>🙈</button><button>🎶</button></div>
       <form id="chatForm" class="chat-form"><input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio" autocomplete="off"><button class="btn brass">Invia</button></form>
     </div>
@@ -166,6 +165,9 @@
     <button id="chatBtn" class="chat-btn" aria-label="Apri la chat">💬<span id="unread" hidden></span></button>
   </div>
 </section>
+
+<!-- menu degli oggetti da lanciare a un avversario -->
+<div id="throwMenu" class="throw-menu" hidden></div>
 
 <!-- ============ MENU ============ -->
 <aside id="menu" class="sheet menu" hidden>

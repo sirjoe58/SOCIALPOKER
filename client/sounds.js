@@ -108,6 +108,9 @@ window.Sfx = (() => {
       [392, 370, 349.2].forEach((f, i) => tone({ type: 'sawtooth', f0: f, t: i * 0.22, dur: 0.22, vol: 0.06 }));
       tone({ type: 'sawtooth', f0: 329.6, f1: 300, t: 0.66, dur: 0.6, vol: 0.06, vib: 6, vibRate: 6 });
     },
+    // oggetto lanciato: "fiuuu" in volo e "splat" all'arrivo
+    whoosh() { noise({ dur: 0.3, vol: 0.16, from: 500, to: 3200, q: 0.7 }); },
+    splat() { noise({ dur: 0.2, vol: 0.32, from: 1800, to: 260, q: 0.9 }); tone({ type: 'sine', f0: 230, f1: 80, dur: 0.18, vol: 0.2 }); },
     // messaggio in chat: "pop" di bolla
     chat() { tone({ type: 'sine', f0: 380, f1: 1100, dur: 0.09, vol: 0.22 }); },
     // nuovo giocatore al tavolo: "toot-toot"
