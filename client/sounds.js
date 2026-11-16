@@ -110,6 +110,15 @@ window.Sfx = (() => {
     },
     // oggetto lanciato: "fiuuu" in volo e "splat" all'arrivo
     whoosh() { noise({ dur: 0.3, vol: 0.16, from: 500, to: 3200, q: 0.7 }); },
+    // impatto dell'oggetto, diverso a seconda del tipo
+    impact(kind) {
+      if (kind === 'thud') { tone({ type: 'sine', f0: 160, f1: 45, dur: 0.22, vol: 0.45 }); noise({ dur: 0.1, vol: 0.3, from: 900, to: 200, q: 0.8 }); }
+      else if (kind === 'splash') { noise({ dur: 0.4, vol: 0.3, from: 3200, to: 500, q: 0.6 }); [0.05, 0.14, 0.22].forEach(t => tone({ type: 'sine', f0: 700 + t * 3000, f1: 300, t, dur: 0.08, vol: 0.1 })); }
+      else if (kind === 'plop') { tone({ type: 'sine', f0: 520, f1: 140, dur: 0.14, vol: 0.3 }); tone({ type: 'sine', f0: 400, f1: 110, t: 0.12, dur: 0.14, vol: 0.22 }); }
+      else if (kind === 'kiss') { tone({ type: 'sine', f0: 700, f1: 1700, dur: 0.07, vol: 0.2 }); tone({ type: 'sine', f0: 1700, f1: 900, t: 0.07, dur: 0.06, vol: 0.14 }); }
+      else if (kind === 'chime') { tone({ type: 'triangle', f0: 880, dur: 0.25, vol: 0.14 }); tone({ type: 'triangle', f0: 1318.5, t: 0.1, dur: 0.35, vol: 0.12 }); }
+      else S.splat();
+    },
     splat() { noise({ dur: 0.2, vol: 0.32, from: 1800, to: 260, q: 0.9 }); tone({ type: 'sine', f0: 230, f1: 80, dur: 0.18, vol: 0.2 }); },
     // messaggio in chat: "pop" di bolla
     chat() { tone({ type: 'sine', f0: 380, f1: 1100, dur: 0.09, vol: 0.22 }); },

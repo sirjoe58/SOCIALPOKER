@@ -1065,31 +1065,117 @@
   document.addEventListener('click', e => { if (!$('throwMenu').hidden && !e.target.closest('#throwMenu')) closeThrowMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeThrowMenu(); });
 
-  // l'oggetto vola dall'avatar di chi lo lancia a quello di chi lo riceve, poi si spiaccica
+  // ---- effetti speciali dei lanci (come su PokerStars) ----
+  // c: colore dell'impatto · word: scritta a fumetto · sound: suono · bits: coriandoli del colpo · icons: simboli che schizzano
+  // stain: macchia che resta sul viso per qualche secondo · stuck: l'oggetto resta appiccicato · hit: il colpo fa tremare l'avatar
+  const FX = {
+    pomodoro:  { word: 'SPLAT!', sound: 'wet',    bits: ['#d6322a', '#b3201a', '#ff6b5e'], stain: true, stuck: true,  hit: 1 },
+    uovo:      { word: 'CRACK!', sound: 'wet',    bits: ['#ffffff', '#f4c542', '#fff3b0'], stain: true, stuck: true,  hit: 1 },
+    torta:     { word: 'SPLAT!', sound: 'wet',    bits: ['#fff1d8', '#ffc1d6', '#ffffff'], stain: true, stuck: true,  hit: 1, icons: ['🍒'] },
+    banana:    { word: 'PLOP!',  sound: 'plop',   bits: ['#f6d84c', '#e0b82a'],            stain: false, stuck: true, hit: 1, icons: ['💫'] },
+    cacca:     { word: 'PLOP!',  sound: 'plop',   bits: ['#6b4423', '#8a5a2e', '#4d2f17'], stain: true, stuck: true,  hit: 1, icons: ['🪰'] },
+    scarpa:    { word: 'BONK!',  sound: 'thud',   bits: ['#ffffff', '#ffd54a'],            stain: false, stuck: false, hit: 2, icons: ['⭐', '💫'] },
+    pugno:     { word: 'POW!',   sound: 'thud',   bits: ['#ffffff', '#ff5a3c', '#ffd54a'], stain: false, stuck: false, hit: 3, icons: ['⭐', '💥'] },
+    pizza:     { word: 'SPLAT!', sound: 'wet',    bits: ['#e07a2e', '#f2c14e', '#c0392b'], stain: true, stuck: true,  hit: 1 },
+    birra:     { word: 'SPLASH!', sound: 'splash', bits: ['#e0a526', '#fff3c4', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['🫧'] },
+    rosa:      { word: 'OH!',    sound: 'chime',  bits: ['#e0527a', '#ff8fb1'],            stain: false, stuck: true, hit: 0, icons: ['🌸', '💖'] },
+    bacio:     { word: 'MUAH!',  sound: 'kiss',   bits: ['#ff6fa5', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
+    spaghetti: { word: 'SPLAT!', sound: 'wet',    bits: ['#e8a33d', '#c0392b', '#f2d27a'], stain: true, stuck: true,  hit: 1 },
+  };
+  const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
+
+  // l'oggetto vola dall'avatar di chi lo lancia a quello di chi lo riceve, poi colpisce con un effetto speciale
   function onThrow({ from, to, item, fromName, toName }) {
-    const info = throwInfo[item]; if (!info) return;
+    const info = throwInfo[item], fx = FX[item]; if (!info || !fx) return;
     const a = document.querySelector(`.seat[data-seat="${from}"] .ava`), b = document.querySelector(`.seat[data-seat="${to}"] .ava`);
     addChat({ sys: true, text: `${fromName} lancia ${info.e} a ${toName}` }, false);
     if (!a || !b) return;
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     const x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, x1 = rb.left + rb.width / 2, y1 = rb.top + rb.height / 2;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const mk = (cls, x, y) => { const d = document.createElement('div'); d.className = cls; d.textContent = info.e; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); return d; };
-    const splat = () => {
-      Sfx.splat();
-      const sp = mk('splat', x1, y1); sp.style.setProperty('--c', info.c);
-      setTimeout(() => sp.remove(), 2600);
+    const R = (lo, hi) => lo + Math.random() * (hi - lo);
+    const put = (cls, x, y, txt) => { const d = document.createElement('div'); d.className = cls; if (txt) d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); return d; };
+    const gone = (el, ms) => setTimeout(() => el.remove(), ms);
+
+    const impact = () => {
+      Sfx.impact(fx.sound);
+      const size = rb.width;
+      // 1) onda d'urto e lampo
+      const ring = put('fx-ring', x1, y1); ring.style.setProperty('--c', info.c); ring.style.width = ring.style.height = size + 'px'; gone(ring, 650);
+      // 2) schizzi e coriandoli del colpo
+      const n = 16;
+      for (let k = 0; k < n; k++) {
+        const bit = put('fx-bit', x1, y1);
+        const col = fx.bits[k % fx.bits.length], d = R(8, 16);
+        bit.style.width = bit.style.height = d + 'px'; bit.style.background = col;
+        const ang = (k / n) * Math.PI * 2 + R(-.3, .3), dist = R(size * .7, size * 1.7), t = R(550, 950);
+        bit.animate([
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 30}px)) scale(.4)`, opacity: 0 },
+        ], { duration: t, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'forwards' });
+        gone(bit, t + 50);
+      }
+      (fx.icons || []).forEach((ic, k) => {
+        for (let j = 0; j < 3; j++) {
+          const e = put('fx-icon', x1, y1, ic), ang = R(0, Math.PI * 2), dist = R(size * .6, size * 1.5), t = R(900, 1500);
+          e.animate([
+            { transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist - 30}px)) scale(1.2) rotate(${R(-90, 90)}deg)`, opacity: 0 },
+          ], { duration: t, easing: 'ease-out', fill: 'forwards', delay: j * 90 + k * 60 });
+          gone(e, t + 400);
+        }
+      });
+      // 3) scritta a fumetto
+      const w = put('fx-word', x1, y1 - size * .75, fx.word); w.style.setProperty('--c', info.c); w.style.clipPath = 'none';
+      const wb = document.createElement('i'); wb.style.clipPath = STAR; w.prepend(wb);
+      w.animate([
+        { transform: 'translate(-50%,-50%) scale(0) rotate(-20deg)', opacity: 0 },
+        { transform: 'translate(-50%,-50%) scale(1.35) rotate(-8deg)', opacity: 1, offset: .25 },
+        { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: .75 },
+        { transform: 'translate(-50%,-70%) scale(1.05) rotate(-6deg)', opacity: 0 },
+      ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+      gone(w, 1350);
+      // 4) l'avatar incassa il colpo
+      if (fx.hit && b.isConnected) {
+        const m = fx.hit * 7;
+        b.animate([
+          { transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${-m}px,${m / 3}px) rotate(${-m}deg)` },
+          { transform: `translate(${m}px,${-m / 3}px) rotate(${m}deg)` }, { transform: `translate(${-m / 2}px,0) rotate(${-m / 2}deg)` }, { transform: 'translate(0,0) rotate(0)' },
+        ], { duration: 150 + fx.hit * 130, easing: 'ease-out' });
+      }
+      // 5) macchia e oggetto che restano sul viso, poi colano via
+      if (fx.stain || fx.stuck) {
+        const st = put('fx-stain', x1, y1); st.style.setProperty('--c', fx.bits[0]); st.style.width = st.style.height = size + 'px';
+        if (fx.stain) { st.innerHTML = '<i class="blob"></i><i class="drip d1"></i><i class="drip d2"></i><i class="drip d3"></i>'; st.querySelector('.blob').style.setProperty('--c2', fx.bits[1] || fx.bits[0]); }
+        if (fx.stuck) { const sk = document.createElement('span'); sk.className = 'stuck'; sk.textContent = info.e; st.appendChild(sk); }
+        gone(st, 5200);
+      }
+      // 6) se il colpo è per te: lampo sullo schermo e vibrazione
+      if (S && to === S.you) {
+        const hit = document.createElement('div'); hit.className = 'fx-hit'; hit.style.setProperty('--c', info.c); document.body.appendChild(hit); gone(hit, 700);
+        try { navigator.vibrate && navigator.vibrate(fx.hit > 1 ? [60, 40, 80] : 70); } catch {}
+      }
     };
-    if (still) return splat();
+
+    if (still) return impact();
     Sfx.whoosh();
-    const f = mk('flyer', x0, y0);
-    const dur = 650;
-    const anim = f.animate([
-      { transform: 'translate(-50%,-50%) scale(.6) rotate(0deg)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${(x1 - x0) / 2}px), calc(-50% + ${(y1 - y0) / 2 - 60}px)) scale(1.5) rotate(360deg)`, opacity: 1, offset: 0.5 },
-      { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(1) rotate(720deg)`, opacity: 1 },
-    ], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
-    anim.onfinish = () => { f.remove(); splat(); };
+    // chi lancia fa un piccolo scatto
+    a.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    // traiettoria ad arco: l'oggetto si ingrandisce a metà volo (come se venisse verso di te) e gira su se stesso
+    const dist = Math.hypot(x1 - x0, y1 - y0), H = Math.min(150, dist * .35 + 40), dur = Math.min(950, 520 + dist * .45);
+    const spin = (Math.random() < .5 ? -1 : 1) * R(540, 900), STEPS = 14;
+    const path = alpha => Array.from({ length: STEPS + 1 }, (_, k) => {
+      const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = .7 + 1.1 * Math.sin(Math.PI * t) ** 2;
+      return { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sc}) rotate(${spin * t}deg)`, opacity: alpha };
+    });
+    let last = null;
+    [3, 2, 1, 0].forEach(k => {                    // scia: tre copie sbiadite che inseguono l'oggetto
+      const f = put(k ? 'flyer ghost' : 'flyer', x0, y0, info.e);
+      const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: (3 - k) * 0 + k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
+      an.onfinish = () => f.remove();
+      if (!k) last = an;
+    });
+    last.onfinish = () => { document.querySelectorAll('.flyer').forEach(f => f.remove()); impact(); };
   }
   document.querySelectorAll('.emoji button').forEach(b => b.addEventListener('click', () => { $('chatInput').value += b.textContent; $('chatInput').focus(); }));
 
