@@ -110,8 +110,16 @@ window.Sfx = (() => {
     },
     // oggetto lanciato: "fiuuu" in volo e "splat" all'arrivo
     whoosh() { noise({ dur: 0.3, vol: 0.16, from: 500, to: 3200, q: 0.7 }); },
+    // finale: gong, fanfara del vincitore e botti dei fuochi d'artificio
+    gong() { tone({ type: 'sine', f0: 110, f1: 70, dur: 1.6, vol: 0.4 }); tone({ type: 'triangle', f0: 220, f1: 140, dur: 1.2, vol: 0.15 }); },
+    fanfare() { [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, k) => tone({ type: 'triangle', f0: f, t: k * 0.16, dur: k > 3 ? 0.5 : 0.2, vol: 0.2 })); },
+    firework() { noise({ dur: 0.35, vol: 0.18, from: 2600, to: 300, q: 0.7 }); tone({ type: 'sine', f0: 200, f1: 60, dur: 0.25, vol: 0.2 }); },
+    // miccia che sfrigola (dinamite)
+    fuse() { for (let k = 0; k < 9; k++) noise({ t: k * 0.1, dur: 0.07, vol: 0.1, from: 4500, to: 2500, q: 1.4 }); },
     // impatto dell'oggetto, diverso a seconda del tipo
     impact(kind) {
+      if (kind === 'boom') { noise({ dur: 0.9, vol: 0.55, from: 1400, to: 90, q: 0.5 }); tone({ type: 'sine', f0: 120, f1: 28, dur: 0.8, vol: 0.55 }); tone({ type: 'sawtooth', f0: 70, f1: 30, t: 0.02, dur: 0.5, vol: 0.18 }); return; }
+      if (kind === 'gun') { for (let k = 0; k < 14; k++) { noise({ t: k * 0.07, dur: 0.05, vol: 0.28, from: 3800, to: 600, q: 0.8 }); tone({ type: 'square', f0: 190, f1: 70, t: k * 0.07, dur: 0.04, vol: 0.1 }); } return; }
       if (kind === 'thud') { tone({ type: 'sine', f0: 160, f1: 45, dur: 0.22, vol: 0.45 }); noise({ dur: 0.1, vol: 0.3, from: 900, to: 200, q: 0.8 }); }
       else if (kind === 'splash') { noise({ dur: 0.4, vol: 0.3, from: 3200, to: 500, q: 0.6 }); [0.05, 0.14, 0.22].forEach(t => tone({ type: 'sine', f0: 700 + t * 3000, f1: 300, t, dur: 0.08, vol: 0.1 })); }
       else if (kind === 'plop') { tone({ type: 'sine', f0: 520, f1: 140, dur: 0.14, vol: 0.3 }); tone({ type: 'sine', f0: 400, f1: 110, t: 0.12, dur: 0.14, vol: 0.22 }); }

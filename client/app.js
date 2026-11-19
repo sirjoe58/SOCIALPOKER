@@ -276,6 +276,7 @@
       if (first) { prevSeq = st.logSeq; prevHand = st.handNo; } else fx(old);
       if (!old || JSON.stringify(old.theme) !== JSON.stringify(st.theme) || JSON.stringify(old.perms) !== JSON.stringify(st.perms)) applyTheme();
       render();
+      endgameFx(first);
     });
     socket.on('chat', m => addChat(m, true));
     socket.on('throw', t => onThrow(t));
@@ -643,6 +644,7 @@
     const meSeat = S.you >= 0 ? S.seats[S.you] : null, myKey = meSeat ? meSeat.cards.join() : '';
     const myDeal = myKey !== prevSeatCards; prevSeatCards = myKey;
     if (newResult) resultShown = S.handNo;
+    const lead = leaderSeat();
     S.seats.forEach((p, i) => {
       if (!p) return;
       const pos = seatXY(i, g, 1.0);
@@ -660,6 +662,20 @@
       const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? 'All-in' : fmt(p.stack);
       plate.append(nm, st);
       el.append(ava, plate);
+      // pulsante ben visibile per lanciare un oggetto a questo giocatore
+      if (S.you >= 0 && i !== S.you) {
+        const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'seat-throw'; tb.textContent = '🎯';
+        tb.title = 'Lancia un oggetto a ' + p.name; tb.setAttribute('aria-label', 'Lancia un oggetto a ' + p.name);
+        tb.addEventListener('click', e => { e.stopPropagation(); openThrowMenu(el, i); });
+        el.appendChild(tb);
+      }
+      // chipleader del momento: aureola, angioletti e striscione (sopra le carte, senza coprire il gioco)
+      if (i === lead) {
+        el.classList.add('is-leader');
+        const ld = document.createElement('div'); ld.className = 'leader'; ld.setAttribute('aria-label', p.name + ' è il chipleader');
+        ld.innerHTML = '<i class="l-ribbon">CHIPLEADER</i><i class="l-halo"></i><b class="l-ang a1">👼</b><b class="l-ang a2">👼</b><b class="l-ang a3">👼</b>';
+        el.appendChild(ld);
+      }
       // valore della mano, ben visibile sotto la targhetta del giocatore
       let hv = '', tag = '';
       if (i === S.you && p.cards.length === 2 && !(p.folded && S.phase !== 'waiting')) hv = p.shown ? p.shown.name : handName(p.cards.concat(S.board));
@@ -1022,6 +1038,8 @@
   // frasi rapide (le prime cinque sono quelle del coro)
   const PHRASES = [
     'BOIA CHE CULO', "POPÒ DI BUOROTTO", "POPÒ DI PRETE", "CHIAMATELI 'ULI", "O DOVE VAI A CAA?",
+    "MA COSA CI SEI VENUTO A FA'?", "C'HO DA ACCENDE IR BOLLITORE", 'ORA ENTRO IN UN GINEPRAIO', 'MARIOOO BUTTA', 'ORA STAI SUL RAMO?',
+    'DEVI SCENDE DAL RAMO', 'O PIANGI!!', "PREGA DELL'ALTRO", "ORA TI CAA L'ORSO", 'E PUPPERESTI UN PELO',
     'Bella mano! 👏', 'Dai, muoviti 😄', 'Che fortuna…', 'Ciao a tutti 👋', 'Il coro canta! 🎶', 'Ultima mano e vado',
     'Tutto dentro! 🔥', 'Pago per vedere 👀', 'Bluffi, eh? 🤨', 'Fortunello! 🍀', 'Così non vale!',
     'Che sfortuna…', 'Mi hai fregato!', 'Bravo! 👏', 'Torno subito', 'Sto pensando… 🤔', 'Ehi, ci sei? 😴',
@@ -1032,7 +1050,7 @@
 
   // ---------- oggetti da lanciare agli avversari (tocca un giocatore al tavolo) ----------
   const THROWS = [
-    ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
+    ['bomba', '💣', '#ff7a1a'], ['mitra', '🔫', '#ffd54a'], ['dinamite', '🧨', '#e0261b'], ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
     ['cacca', '💩', '#6b4423'], ['scarpa', '👟', '#9aa7b5'], ['pugno', '🥊', '#e8e8e8'], ['pizza', '🍕', '#e07a2e'],
     ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
   ];
@@ -1066,9 +1084,12 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeThrowMenu(); });
 
   // ---- effetti speciali dei lanci (come su PokerStars) ----
-  // c: colore dell'impatto · word: scritta a fumetto · sound: suono · bits: coriandoli del colpo · icons: simboli che schizzano
-  // stain: macchia che resta sul viso per qualche secondo · stuck: l'oggetto resta appiccicato · hit: il colpo fa tremare l'avatar
+  // word: scritta a fumetto · sound: suono · bits: schizzi del colpo · icons: simboli che schizzano · stain: macchia sul viso che cola
+  // stuck: l'oggetto resta appiccicato · hit: forza del colpo (l'avatar trema) · explode: esplosione · fuse: miccia accesa prima di scoppiare · gun: raffica
   const FX = {
+    bomba:     { word: 'BOOM!',   sound: 'boom', bits: ['#ffb300', '#ff5a1f', '#3a3a3a', '#ffd54a'], stain: true, stainColor: '#262626', stuckEmoji: '💫', hit: 3, explode: 1, icons: ['💨', '⭐'] },
+    dinamite:  { word: 'KABOOM!', sound: 'boom', bits: ['#ff3b1f', '#ffd54a', '#7a1f10', '#ffffff'], stain: true, stainColor: '#2a1a14', stuckEmoji: '💫', hit: 3, explode: 2, fuse: true, icons: ['💥', '💨'] },
+    mitra:     { word: 'RATATATA!', sound: 'gun', bits: ['#ffd54a', '#ffffff'], hit: 2, gun: true },
     pomodoro:  { word: 'SPLAT!', sound: 'wet',    bits: ['#d6322a', '#b3201a', '#ff6b5e'], stain: true, stuck: true,  hit: 1 },
     uovo:      { word: 'CRACK!', sound: 'wet',    bits: ['#ffffff', '#f4c542', '#fff3b0'], stain: true, stuck: true,  hit: 1 },
     torta:     { word: 'SPLAT!', sound: 'wet',    bits: ['#fff1d8', '#ffc1d6', '#ffffff'], stain: true, stuck: true,  hit: 1, icons: ['🍒'] },
@@ -1084,7 +1105,7 @@
   };
   const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
 
-  // l'oggetto vola dall'avatar di chi lo lancia a quello di chi lo riceve, poi colpisce con un effetto speciale
+  // l'oggetto parte da chi lo lancia (che si vede bene: nome, anello e traiettoria) e colpisce l'altro giocatore con un effetto speciale
   function onThrow({ from, to, item, fromName, toName }) {
     const info = throwInfo[item], fx = FX[item]; if (!info || !fx) return;
     const a = document.querySelector(`.seat[data-seat="${from}"] .ava`), b = document.querySelector(`.seat[data-seat="${to}"] .ava`);
@@ -1096,37 +1117,21 @@
     const R = (lo, hi) => lo + Math.random() * (hi - lo);
     const put = (cls, x, y, txt) => { const d = document.createElement('div'); d.className = cls; if (txt) d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); return d; };
     const gone = (el, ms) => setTimeout(() => el.remove(), ms);
+    const size = rb.width;
 
-    const impact = () => {
-      Sfx.impact(fx.sound);
-      const size = rb.width;
-      // 1) onda d'urto e lampo
-      const ring = put('fx-ring', x1, y1); ring.style.setProperty('--c', info.c); ring.style.width = ring.style.height = size + 'px'; gone(ring, 650);
-      // 2) schizzi e coriandoli del colpo
-      const n = 16;
+    const bits = (x, y, n, spread, cols) => {
       for (let k = 0; k < n; k++) {
-        const bit = put('fx-bit', x1, y1);
-        const col = fx.bits[k % fx.bits.length], d = R(8, 16);
-        bit.style.width = bit.style.height = d + 'px'; bit.style.background = col;
-        const ang = (k / n) * Math.PI * 2 + R(-.3, .3), dist = R(size * .7, size * 1.7), t = R(550, 950);
-        bit.animate([
-          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
-          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 30}px)) scale(.4)`, opacity: 0 },
-        ], { duration: t, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'forwards' });
+        const bit = put('fx-bit', x, y), d = R(6, 14);
+        bit.style.width = bit.style.height = d + 'px'; bit.style.background = cols[k % cols.length];
+        const ang = (k / n) * Math.PI * 2 + R(-.3, .3), dist = R(spread * .5, spread), t = R(550, 950);
+        bit.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 30}px)) scale(.4)`, opacity: 0 }],
+          { duration: t, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'forwards' });
         gone(bit, t + 50);
       }
-      (fx.icons || []).forEach((ic, k) => {
-        for (let j = 0; j < 3; j++) {
-          const e = put('fx-icon', x1, y1, ic), ang = R(0, Math.PI * 2), dist = R(size * .6, size * 1.5), t = R(900, 1500);
-          e.animate([
-            { transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 },
-            { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist - 30}px)) scale(1.2) rotate(${R(-90, 90)}deg)`, opacity: 0 },
-          ], { duration: t, easing: 'ease-out', fill: 'forwards', delay: j * 90 + k * 60 });
-          gone(e, t + 400);
-        }
-      });
-      // 3) scritta a fumetto
-      const w = put('fx-word', x1, y1 - size * .75, fx.word); w.style.setProperty('--c', info.c); w.style.clipPath = 'none';
+    };
+    const word = (txt, dy) => {
+      const w = put('fx-word', x1, y1 - size * (dy || .75), txt); w.style.setProperty('--c', info.c);
       const wb = document.createElement('i'); wb.style.clipPath = STAR; w.prepend(wb);
       w.animate([
         { transform: 'translate(-50%,-50%) scale(0) rotate(-20deg)', opacity: 0 },
@@ -1135,34 +1140,105 @@
         { transform: 'translate(-50%,-70%) scale(1.05) rotate(-6deg)', opacity: 0 },
       ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
       gone(w, 1350);
-      // 4) l'avatar incassa il colpo
-      if (fx.hit && b.isConnected) {
-        const m = fx.hit * 7;
-        b.animate([
-          { transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${-m}px,${m / 3}px) rotate(${-m}deg)` },
-          { transform: `translate(${m}px,${-m / 3}px) rotate(${m}deg)` }, { transform: `translate(${-m / 2}px,0) rotate(${-m / 2}deg)` }, { transform: 'translate(0,0) rotate(0)' },
-        ], { duration: 150 + fx.hit * 130, easing: 'ease-out' });
-      }
-      // 5) macchia e oggetto che restano sul viso, poi colano via
-      if (fx.stain || fx.stuck) {
-        const st = put('fx-stain', x1, y1); st.style.setProperty('--c', fx.bits[0]); st.style.width = st.style.height = size + 'px';
-        if (fx.stain) { st.innerHTML = '<i class="blob"></i><i class="drip d1"></i><i class="drip d2"></i><i class="drip d3"></i>'; st.querySelector('.blob').style.setProperty('--c2', fx.bits[1] || fx.bits[0]); }
-        if (fx.stuck) { const sk = document.createElement('span'); sk.className = 'stuck'; sk.textContent = info.e; st.appendChild(sk); }
-        gone(st, 5200);
-      }
-      // 6) se il colpo è per te: lampo sullo schermo e vibrazione
-      if (S && to === S.you) {
-        const hit = document.createElement('div'); hit.className = 'fx-hit'; hit.style.setProperty('--c', info.c); document.body.appendChild(hit); gone(hit, 700);
-        try { navigator.vibrate && navigator.vibrate(fx.hit > 1 ? [60, 40, 80] : 70); } catch {}
-      }
+    };
+    const shake = (el, amp, ms) => { if (!el || !el.isConnected) return; const m = amp;
+      el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${-m}px,${m / 3}px) rotate(${-m}deg)` }, { transform: `translate(${m}px,${-m / 3}px) rotate(${m}deg)` },
+        { transform: `translate(${-m / 2}px,0) rotate(${-m / 2}deg)` }, { transform: 'translate(0,0) rotate(0)' }], { duration: ms, easing: 'ease-out' }); };
+    const hitYou = () => {
+      if (!(S && to === S.you)) return;
+      const hit = document.createElement('div'); hit.className = 'fx-hit'; hit.style.setProperty('--c', info.c); document.body.appendChild(hit); gone(hit, 700);
+      try { navigator.vibrate && navigator.vibrate(fx.hit > 1 ? [60, 40, 80] : 70); } catch {}
     };
 
-    if (still) return impact();
+    // 1) si vede chi sta lanciando: anello, nome e traiettoria tratteggiata fino al bersaglio
+    const ringAt = (x, y, w) => { const r = put('fx-ring', x, y); r.style.setProperty('--c', info.c); r.style.width = r.style.height = w + 'px'; gone(r, 650); };
+    const who = put('fx-who', x0, y0 - ra.height * .95, `${fromName} ${info.e}`); who.style.setProperty('--c', info.c);
+    who.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-8px) scale(1)', offset: .15 },
+      { opacity: 1, transform: 'translate(-50%,-8px) scale(1)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,-18px) scale(1)' }], { duration: 1700, fill: 'forwards' });
+    gone(who, 1750);
+    const dist = Math.hypot(x1 - x0, y1 - y0), H = fx.gun ? 0 : Math.min(150, dist * .35 + 40);
+    if (!still) {
+      ringAt(x0, y0, ra.width);
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'fx-traj');
+      const d = `M${x0},${y0} Q${(x0 + x1) / 2},${(y0 + y1) / 2 - 2 * H} ${x1},${y1}`;
+      svg.innerHTML = `<path class="glow" d="${d}" stroke="${info.c}"/><path class="dots" d="${d}" stroke="#fff"/>`;
+      document.body.appendChild(svg);
+      const aim = put('fx-aim', x1, y1); aim.style.setProperty('--c', info.c); aim.style.width = aim.style.height = size * 1.1 + 'px';
+      gone(svg, 2300); gone(aim, 2300);
+    }
+
+    // 2) impatto comune: onda, schizzi, scritta, colpo all'avatar, macchia che cola
+    const impact = () => {
+      Sfx.impact(fx.sound);
+      ringAt(x1, y1, size);
+      bits(x1, y1, 16, size * 1.7, fx.bits);
+      (fx.icons || []).forEach((ic, k) => {
+        for (let j = 0; j < 3; j++) {
+          const e = put('fx-icon', x1, y1, ic), ang = R(0, Math.PI * 2), dd = R(size * .6, size * 1.5), t = R(900, 1500);
+          e.animate([{ transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${Math.cos(ang) * dd}px), calc(-50% + ${Math.sin(ang) * dd - 30}px)) scale(1.2) rotate(${R(-90, 90)}deg)`, opacity: 0 }],
+            { duration: t, easing: 'ease-out', fill: 'forwards', delay: j * 90 + k * 60 });
+          gone(e, t + 400);
+        }
+      });
+      word(fx.word);
+      if (fx.hit) shake(b, fx.hit * 7, 150 + fx.hit * 130);
+      if (fx.stain || fx.stuck) {
+        const st = put('fx-stain', x1, y1); st.style.setProperty('--c', fx.stainColor || fx.bits[0]); st.style.width = st.style.height = size + 'px';
+        if (fx.stain) { st.innerHTML = '<i class="blob"></i><i class="drip d1"></i><i class="drip d2"></i><i class="drip d3"></i>'; st.querySelector('.blob').style.setProperty('--c2', fx.stainColor ? '#4a4a4a' : (fx.bits[1] || fx.bits[0])); }
+        if (fx.stuck || fx.stuckEmoji) { const sk = document.createElement('span'); sk.className = 'stuck'; sk.textContent = fx.stuckEmoji || info.e; st.appendChild(sk); }
+        gone(st, 5200);
+      }
+      hitYou();
+    };
+
+    // 3) esplosione (bomba e dinamite): palla di fuoco, lampo, fumo e tutto il tavolo che trema
+    const explode = () => {
+      const big = fx.explode === 2, fb = put('fx-fireball', x1, y1); fb.style.width = fb.style.height = size * (big ? 3.4 : 2.8) + 'px';
+      fb.animate([{ transform: 'translate(-50%,-50%) scale(.15)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: .95, offset: .35 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 }],
+        { duration: 650, easing: 'ease-out', fill: 'forwards' });
+      gone(fb, 700);
+      const fl = document.createElement('div'); fl.className = 'fx-flash'; document.body.appendChild(fl); gone(fl, 450);
+      ringAt(x1, y1, size * 1.4); setTimeout(() => ringAt(x1, y1, size * 2), 120);
+      for (let k = 0; k < (big ? 7 : 5); k++) {
+        const sm = put('fx-icon smoke', x1 + R(-size * .5, size * .5), y1 + R(-size * .3, size * .3), '💨'), t = R(1000, 1700);
+        sm.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: .9 }, { transform: `translate(calc(-50% + ${R(-40, 40)}px), calc(-50% - ${R(50, 110)}px)) scale(${R(1.4, 2.4)})`, opacity: 0 }], { duration: t, easing: 'ease-out', fill: 'forwards', delay: k * 50 });
+        gone(sm, t + 400);
+      }
+      bits(x1, y1, big ? 30 : 22, size * 2.4, fx.bits);
+      const g = $('game'); if (g) g.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,5px)' }, { transform: 'translate(8px,-6px)' }, { transform: 'translate(-6px,-3px)' }, { transform: 'translate(4px,3px)' }, { transform: 'translate(0,0)' }], { duration: big ? 520 : 420, easing: 'ease-out' });
+    };
+
+    // 4) mitra: raffica di proiettili in linea retta, con i buchi che restano sul viso
+    const shoot = () => {
+      const ang = Math.atan2(y1 - y0, x1 - x0), ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+      const gx = x0 + ux * ra.width * .8, gy = y0 + uy * ra.width * .8;
+      const gun = put('fx-gun', gx, gy, '🔫'); gone(gun, 1500);
+      gun.animate([{ transform: 'translate(-50%,-50%) scale(.3)' }, { transform: 'translate(-50%,-50%) scale(1.2)', offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', offset: .85 }, { transform: 'translate(-50%,-50%) scale(.2)' }], { duration: 1500 });
+      Sfx.impact('gun');
+      const st = put('fx-stain', x1, y1); st.style.width = st.style.height = size + 'px'; gone(st, 5600);
+      const N = 14;
+      for (let k = 0; k < N; k++) setTimeout(() => {
+        const fl = put('fx-muzzle', gx, gy); gone(fl, 120);
+        const off = R(-size * .32, size * .32), tx = x1 + nx * off, ty = y1 + ny * off;
+        const tr = put('fx-tracer', gx, gy); tr.style.setProperty('--a', ang + 'rad');
+        const an = tr.animate([{ transform: `translate(-50%,-50%) rotate(${ang}rad)`, opacity: 1 }, { transform: `translate(calc(-50% + ${tx - gx}px), calc(-50% + ${ty - gy}px)) rotate(${ang}rad)`, opacity: 1 }],
+          { duration: 170, easing: 'ease-in', fill: 'forwards' });
+        an.onfinish = () => {
+          tr.remove(); bits(tx, ty, 4, size * .6, fx.bits); shake(b, 3, 90);
+          if (k < 9) { const h = document.createElement('i'); h.className = 'hole'; h.style.left = (50 + (off / size) * 100) + '%'; h.style.top = (50 + R(-32, 32)) + '%'; st.appendChild(h); }
+        };
+      }, k * 70);
+      setTimeout(() => { word(fx.word, .85); hitYou(); }, 320);
+    };
+
+    if (still) { if (fx.explode) { Sfx.impact(fx.sound); } return impact(); }
+    if (fx.gun) return shoot();
     Sfx.whoosh();
     // chi lancia fa un piccolo scatto
     a.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
     // traiettoria ad arco: l'oggetto si ingrandisce a metà volo (come se venisse verso di te) e gira su se stesso
-    const dist = Math.hypot(x1 - x0, y1 - y0), H = Math.min(150, dist * .35 + 40), dur = Math.min(950, 520 + dist * .45);
+    const dur = Math.min(950, 520 + dist * .45);
     const spin = (Math.random() < .5 ? -1 : 1) * R(540, 900), STEPS = 14;
     const path = alpha => Array.from({ length: STEPS + 1 }, (_, k) => {
       const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = .7 + 1.1 * Math.sin(Math.PI * t) ** 2;
@@ -1171,12 +1247,113 @@
     let last = null;
     [3, 2, 1, 0].forEach(k => {                    // scia: tre copie sbiadite che inseguono l'oggetto
       const f = put(k ? 'flyer ghost' : 'flyer', x0, y0, info.e);
-      const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: (3 - k) * 0 + k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
+      const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
       an.onfinish = () => f.remove();
       if (!k) last = an;
     });
-    last.onfinish = () => { document.querySelectorAll('.flyer').forEach(f => f.remove()); impact(); };
+    last.onfinish = () => {
+      document.querySelectorAll('.flyer').forEach(f => f.remove());
+      if (fx.fuse) {                                // dinamite: resta attaccata con la miccia che sfrigola, poi scoppia
+        Sfx.fuse();
+        const stk = put('fx-stick', x1, y1, info.e); gone(stk, 1000);
+        const sp = document.createElement('span'); sp.textContent = '✨'; stk.appendChild(sp);
+        stk.animate([{ transform: 'translate(-50%,-50%) scale(1.5) rotate(-15deg)' }, { transform: 'translate(-50%,-50%) scale(1.2) rotate(10deg)', offset: .3 }, { transform: 'translate(-50%,-50%) scale(1.35) rotate(-8deg)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1.5) rotate(6deg)' }], { duration: 900 });
+        setTimeout(() => { explode(); impact(); }, 900);
+      } else { if (fx.explode) explode(); impact(); }
+    };
   }
+
+  // ---- chipleader del momento (si aggiorna a ogni mano, non durante la mano) ----
+  let leaderCache = -1, leaderHand = -1;
+  function leaderSeat() {
+    if (!S || !S.started || !S.handNo) { leaderCache = -1; return -1; }
+    if (S.phase === 'waiting' || S.phase === 'showdown' || leaderHand !== S.handNo) {
+      leaderHand = S.handNo;
+      const alive = S.seats.map((p, i) => (p && p.stack + (p.bet || 0) > 0 ? { i, v: p.stack + (p.bet || 0) } : null)).filter(Boolean);
+      leaderCache = -1;
+      if (alive.length >= 2) { const mx = Math.max(...alive.map(a => a.v)), top = alive.filter(a => a.v === mx); if (top.length === 1) leaderCache = top[0].i; }
+    }
+    return leaderCache >= 0 && S.seats[leaderCache] ? leaderCache : -1;
+  }
+
+  // ---- particelle: pioggia di soldi e carte, coriandoli, stelle filanti, fuochi d'artificio ----
+  const fxc = $('fxCanvas'), cx2 = fxc.getContext('2d');
+  let parts = [], spawners = [], raf = 0, lastT = 0;
+  const MONEY = ['💵', '💰', '🪙', '💶', '🃏', '♠️', '♥️', '♦️', '♣️'];
+  const COLS = ['#ffd54a', '#ff4d6d', '#4dd2ff', '#7dff6b', '#c77dff', '#ff9f1c', '#ffffff'];
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo), pick = a => a[Math.floor(Math.random() * a.length)];
+  function fxSize() { const d = Math.min(2, devicePixelRatio || 1); fxc.width = innerWidth * d; fxc.height = innerHeight * d; cx2.setTransform(d, 0, 0, d, 0, 0); }
+  window.addEventListener('resize', () => { if (raf) fxSize(); });
+  const spawn = {
+    money: () => parts.push({ k: 'emoji', t: pick(MONEY), x: rnd(0, innerWidth), y: -30, vx: rnd(-25, 25), vy: rnd(150, 270), s: rnd(18, 32), a: rnd(0, 6.3), va: rnd(-3, 3), ph: rnd(0, 6.3) }),
+    confetti: () => parts.push({ k: 'conf', c: pick(COLS), x: rnd(0, innerWidth), y: -10, vx: rnd(-30, 30), vy: rnd(90, 210), w: rnd(6, 11), a: rnd(0, 6.3), va: rnd(-8, 8), ph: rnd(0, 6.3) }),
+    streamer: () => parts.push({ k: 'stream', c: pick(COLS), x: rnd(0, innerWidth), y: -20, vy: rnd(70, 140), len: rnd(90, 170), ph: rnd(0, 6.3), amp: rnd(8, 18) }),
+    rocket: () => parts.push({ k: 'rocket', x: rnd(innerWidth * .12, innerWidth * .88), y: innerHeight + 10, vx: rnd(-40, 40), vy: -rnd(480, 680), ty: rnd(innerHeight * .12, innerHeight * .45), c: pick(COLS) }),
+    star: () => { const l = Math.random() < .5; parts.push({ k: 'shoot', x: l ? rnd(-40, innerWidth * .4) : rnd(innerWidth * .6, innerWidth + 40), y: rnd(-20, innerHeight * .35), vx: (l ? 1 : -1) * rnd(380, 560), vy: rnd(180, 300), life: rnd(.9, 1.4), age: 0 }); },
+  };
+  function explodeRocket(r) {
+    Sfx.firework();
+    const n = 64, col2 = pick(COLS), sp = rnd(120, 300);
+    for (let i = 0; i < n; i++) { const an = (i / n) * Math.PI * 2, v = sp * rnd(.55, 1); parts.push({ k: 'spark', x: r.x, y: r.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, c: i % 3 ? r.c : col2, life: rnd(1.1, 1.9), age: 0 }); }
+  }
+  function fxLoop(now) {
+    const dt = Math.min(.05, (now - lastT) / 1000 || .016); lastT = now;
+    cx2.clearRect(0, 0, innerWidth, innerHeight);
+    spawners = spawners.filter(sp => { sp.left -= dt; if (sp.left <= 0) return false; sp.acc += dt; while (sp.acc >= sp.every) { sp.acc -= sp.every; sp.fn(); } return true; });
+    const keep = [];
+    for (const q of parts) {
+      let alive = true;
+      if (q.k === 'emoji') { q.ph += dt * 2; q.x += (q.vx + Math.sin(q.ph) * 30) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 40;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.font = q.s + 'px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText(q.t, 0, 0); cx2.restore(); }
+      else if (q.k === 'conf') { q.ph += dt * 3; q.x += (q.vx + Math.sin(q.ph) * 40) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 20;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.scale(1, Math.cos(q.a * 2)); cx2.fillStyle = q.c; cx2.fillRect(-q.w / 2, -q.w / 4, q.w, q.w / 2); cx2.restore(); }
+      else if (q.k === 'stream') { q.y += q.vy * dt; q.ph += dt * 4; alive = q.y - q.len < innerHeight;
+        cx2.save(); cx2.strokeStyle = q.c; cx2.lineWidth = 4; cx2.lineCap = 'round'; cx2.beginPath();
+        for (let i = 0; i <= q.len; i += 6) { const x = q.x + Math.sin(q.ph + i * .06) * q.amp, y = q.y - i; i ? cx2.lineTo(x, y) : cx2.moveTo(x, y); }
+        cx2.stroke(); cx2.restore(); }
+      else if (q.k === 'rocket') { q.x += q.vx * dt; q.y += q.vy * dt; q.vy *= .985;
+        cx2.save(); cx2.fillStyle = '#fff'; cx2.shadowColor = q.c; cx2.shadowBlur = 10; cx2.beginPath(); cx2.arc(q.x, q.y, 2.6, 0, 7); cx2.fill(); cx2.restore();
+        if (q.y <= q.ty || q.vy > -70) { explodeRocket(q); alive = false; } }
+      else if (q.k === 'spark') { q.age += dt; q.vy += 140 * dt; q.vx *= .985; q.vy *= .985; q.x += q.vx * dt; q.y += q.vy * dt; alive = q.age < q.life;
+        cx2.save(); cx2.globalCompositeOperation = 'lighter'; cx2.globalAlpha = Math.max(0, 1 - q.age / q.life); cx2.fillStyle = q.c; cx2.beginPath(); cx2.arc(q.x, q.y, 2.6, 0, 7); cx2.fill(); cx2.restore(); }
+      else if (q.k === 'shoot') { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; alive = q.age < q.life;
+        const tx = q.x - q.vx * .12, ty = q.y - q.vy * .12, gr = cx2.createLinearGradient(tx, ty, q.x, q.y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,240,170,.95)');
+        cx2.save(); cx2.strokeStyle = gr; cx2.lineWidth = 3; cx2.lineCap = 'round'; cx2.beginPath(); cx2.moveTo(tx, ty); cx2.lineTo(q.x, q.y); cx2.stroke();
+        cx2.font = '20px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText('⭐', q.x, q.y); cx2.restore(); }
+      if (alive) keep.push(q);
+    }
+    parts = keep;
+    if (parts.length || spawners.length) raf = requestAnimationFrame(fxLoop);
+    else { raf = 0; cx2.clearRect(0, 0, innerWidth, innerHeight); fxc.hidden = true; }
+  }
+  function fxStart() { if (raf) return; fxc.hidden = false; fxSize(); lastT = performance.now(); raf = requestAnimationFrame(fxLoop); }
+  const every = (fn, per, sec) => { spawners.push({ fn, every: per, left: sec, acc: 0 }); fxStart(); };
+  const moneyRain = sec => every(spawn.money, .055, sec);                   // soldi e carte che piovono
+  function celebrate(sec) {                                                  // fuochi, soldi, coriandoli e stelle filanti
+    every(spawn.rocket, .42, sec); every(spawn.money, .1, sec); every(spawn.confetti, .018, sec); every(spawn.streamer, .22, sec); every(spawn.star, 1.1, sec);
+  }
+
+  // ---- tavolo dei finalisti (restano 2 giocatori) e premiazione del vincitore ----
+  let finalOn = false, champKey = '', champTimer = 0;
+  function closeChamp() { $('champ').hidden = true; clearTimeout(champTimer); spawners = []; $('spots').hidden = !(S && S.final && !S.champion); }
+  $('champ').addEventListener('click', closeChamp);
+  function endgameFx(first) {
+    const final = !!(S && S.final), ch = S && S.champion ? S.champion : null;
+    $('finalBanner').hidden = !(final && !ch);
+    if (!ch && !$('champ').hidden) closeChamp();
+    $('spots').hidden = !(final || ch);                                     // riflettori sul tavolo fino alla fine della partita
+    if (final && !finalOn) { finalOn = true; if (!first) { Sfx.gong(); moneyRain(10); } }
+    else if (!final) finalOn = false;
+    const key = ch ? S.code + '|' + ch.name + '|' + S.handNo : '';
+    if (ch && champKey !== key) {
+      champKey = key;
+      if (!first) {
+        $('champName').textContent = ch.name.toUpperCase(); $('champ').hidden = false; Sfx.fanfare(); celebrate(16);
+        clearTimeout(champTimer); champTimer = setTimeout(closeChamp, 22000);
+      }
+    } else if (!ch) champKey = '';
+  }
+
   document.querySelectorAll('.emoji button').forEach(b => b.addEventListener('click', () => { $('chatInput').value += b.textContent; $('chatInput').focus(); }));
 
   // ---------- varie ----------
