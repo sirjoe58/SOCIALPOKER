@@ -1,27 +1,4 @@
-@font-face { font-family: 'Young Serif'; src: url(fonts/young-serif-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
-@font-face { font-family: 'Figtree'; src: url(fonts/figtree-latin-400-normal.woff2) format('woff2'); font-weight: 400; }
-@font-face { font-family: 'Figtree'; src: url(fonts/figtree-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
-@font-face { font-family: 'Figtree'; src: url(fonts/figtree-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
-
-:root {
-  /* tema: sovrascritti da app.js */
-  --felt-a: #1f7a43; --felt-b: #0c4424;
-  --env: radial-gradient(ellipse 90% 70% at 50% 40%, #3a2a1f 0%, #1a120c 60%, #0b0806 100%);
-  --brass: #d6ab4f; --brass-hi: #f0cf7e;
-  --ivory: #fbf7ee; --ink: #1d1714; --suit-red: #c4222c;
-  --muted: #b8a999; --ok: #8fd18a; --bad: #f19a9e;
-  --panel: rgba(16, 13, 11, .9); --line: rgba(255, 255, 255, .12);
-  --serif: 'Young Serif', Georgia, serif;
-  --sans: 'Figtree', system-ui, sans-serif;
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
-  --footer-h: 140px;
-}
-* { box-sizing: border-box; font-variant-numeric: lining-nums; }
-html, body { margin: 0; height: 100%; }
-body {
-  background: var(--env); background-color: #120d09; color: var(--ivory); font: 400 15px/1.45 var(--sans);
-  -webkit-tap-highlight-color: transparent; overflow: hidden; user-select: none;
+ansparent; overflow: hidden; user-select: none;
 }
 input, select { user-select: text; }
 [hidden] { display: none !important; }
