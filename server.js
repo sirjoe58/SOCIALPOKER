@@ -103,7 +103,7 @@ app.get('/avatar/:id', (req, res) => {
 });
 
 // ---------- oggetti da lanciare ----------
-const THROW_ITEMS = new Set(['pomodoro', 'uovo', 'torta', 'banana', 'cacca', 'scarpa', 'pugno', 'pizza', 'birra', 'rosa', 'bacio', 'spaghetti']);
+const THROW_ITEMS = new Set(['bomba', 'mitra', 'dinamite', 'pomodoro', 'uovo', 'torta', 'banana', 'cacca', 'scarpa', 'pugno', 'pizza', 'birra', 'rosa', 'bacio', 'spaghetti']);
 
 // ---------- tavoli ----------
 const rooms = new Map();
@@ -196,6 +196,19 @@ function applyLevel(room) {
   if (rebuyWas && t.bb > b.rebuyBB) sysMsg(room, 'Rientri chiusi: chi finisce le fiches da ora guarda da spettatore.');
 }
 
+// fasi finali della partita: "tavolo dei finalisti" (restano in 2) e vincitore (resta 1).
+// Valgono solo se la partita è iniziata con almeno 3 giocatori (finalisti) e nessuno può più entrare o ricomprare.
+function endgameInfo(room) {
+  const t = room.table;
+  if (!room.started) { room.peak = 0; return { final: false, champion: null }; }
+  const alive = t.seats.filter(p => p && (p.stack > 0 || (t.inProgress() && p.allIn)));
+  room.peak = Math.max(room.peak || 0, alive.length);
+  const closed = !rebuyOpen(room) && !regOpen(room);
+  const final = closed && room.peak >= 3 && alive.length === 2;
+  const champ = closed && room.peak >= 2 && alive.length === 1 && t.phase === 'waiting' ? alive[0] : null;
+  return { final, champion: champ ? { name: champ.name, avatar: champ.avatar || 1, stack: champ.stack } : null };
+}
+
 function stateFor(room, token) {
   const t = room.table;
   const me = room.players.get(token);
@@ -231,7 +244,7 @@ function stateFor(room, token) {
     seats, legal: mySeat >= 0 ? t.legal(mySeat) : null,
     result: t.phase === 'showdown' ? t.result : null,
     log: t.log.slice(-14), logSeq: t.logSeq || 0,
-    blinds: blindsInfo(room),
+    blinds: blindsInfo(room), ...endgameInfo(room),
     spectator: !!(me && me.seat < 0),
     spectators: [...room.players.entries()].filter(([tk, p]) => p.seat < 0 && (p.sockets.size || tk === token))
       .map(([tk, p]) => ({ name: p.name, avatar: p.avatar || 1, host: tk === room.hostToken })),

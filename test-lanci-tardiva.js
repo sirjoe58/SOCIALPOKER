@@ -1,5 +1,5 @@
 // Collaudo: oggetti da lanciare agli avversari e registrazione tardiva (selezionabile) al tavolo veloce.
-// Avviare il server con: FAST_TEST=1 TEST_MINUTE_MS=200 node server.js
+// Avviare il server con: FAST_TEST=1 node server.js
 const { io } = require('socket.io-client');
 const assert = require('assert');
 const URL = process.env.URL || 'http://localhost:3000';
@@ -54,16 +54,26 @@ const create = (b, settings) => new Promise(r => b.s.emit('create', { name: b.na
   assert.strictEqual(a.throws.length, 1); assert.strictEqual(h.throws.length, 1);
   assert.deepStrictEqual([a.throws[0].from, a.throws[0].to, a.throws[0].item], [iA, iB, 'pomodoro']);
   console.log('Lancio di un pomodoro: ricevuto da tutti OK');
+  for (const item of ['bomba', 'mitra', 'dinamite']) {              // le armi arrivano a tutti come gli altri oggetti
+    await sleep(1600); const n = a.throws.length;
+    h.s.emit('throw', { to: iB, item }); await sleep(200);
+    assert.strictEqual(a.throws.length, n + 1, item + ' ricevuta da tutti');
+    assert.strictEqual(a.throws[n].item, item);
+  }
+  await sleep(1600); const base = a.throws.length;
   h.s.emit('throw', { to: iB, item: 'uovo' }); await sleep(200);
-  assert.strictEqual(a.throws.length, 1, 'troppo presto: ignorato'); assert(h.notices.length >= 1);
+  assert.strictEqual(a.throws.length, base + 1); const afterEgg = a.throws.length;
+  h.s.emit('throw', { to: iB, item: 'uovo' }); await sleep(200);
+  assert.strictEqual(a.throws.length, afterEgg, 'troppo presto: ignorato'); assert(h.notices.length >= 1);
   await sleep(1500);
+  await sleep(1600);
   h.s.emit('throw', { to: iA, item: 'uovo' }); await sleep(200);
-  assert.strictEqual(a.throws.length, 1, 'non si lancia a se stessi');
+  assert.strictEqual(a.throws.length, afterEgg, 'non si lancia a se stessi');
   h.s.emit('throw', { to: iB, item: 'bomba-atomica' }); await sleep(200);
-  assert.strictEqual(a.throws.length, 1, 'oggetto non previsto: ignorato');
+  assert.strictEqual(a.throws.length, afterEgg, 'oggetto non previsto: ignorato');
   const spec = await bot('Guido'); await new Promise(r => spec.s.emit('join', { code, name: 'Guido', token: spec.token, watch: true }, r)); await sleep(200);
   spec.s.emit('throw', { to: iB, item: 'torta' }); await sleep(200);
-  assert.strictEqual(a.throws.length, 1, 'gli spettatori non lanciano');
+  assert.strictEqual(a.throws.length, afterEgg, 'gli spettatori non lanciano');
   console.log('Limiti (frequenza, se stessi, oggetti non validi, spettatori) OK');
   all.forEach(b => b.s.close());
   console.log('TUTTO OK');

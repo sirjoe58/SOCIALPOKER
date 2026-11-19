@@ -1,0 +1,1366 @@
+/* Poker tra Amici — client (SOCIALPOKER) */
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  const fmt = n => Number(n).toLocaleString('it-IT');
+  const Sfx = window.Sfx;
+
+  // ---------- identità e server ----------
+  let token = store.get('pta_token');
+  if (!token) { token = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store.set('pta_token', token); }
+  const packaged = location.protocol === 'file:' || !!window.Capacitor || /^(capacitor|app):/.test(location.protocol);
+  const serverUrl = () => packaged ? store.get('pta_server', window.DEFAULT_SERVER || '') : location.origin;
+  if (packaged) $('showServer').hidden = false;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (ios && !standalone && !packaged) $('iosTip').hidden = false;
+
+  $('appVersion').textContent = 'Versione ' + (window.APP_VERSION || '?');
+  $('name').value = store.get('pta_name', '');
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('t')) $('code').value = qs.get('t').toUpperCase();
+
+  let socket = null, S = null, roomCode = store.get('pta_room', ''), clockOffset = 0;
+  let prevBoard = 0, prevMyCards = '', prevTurn = false, unread = 0, prevSeq = -1, prevHand = 0, lastTick = 0;
+
+  // ---------- temi ----------
+  const FELTS = {
+    verde: ['Verde classico', '#1f7a43', '#0b3f22'], blu: ['Blu notte', '#2a63ad', '#0e2a52'],
+    bordeaux: ['Bordeaux', '#8c2a3a', '#420d18'], viola: ['Viola', '#64399a', '#28123f'],
+    rosso: ['Rosso', '#b0282d', '#520d10'], petrolio: ['Petrolio', '#16767c', '#07363a'],
+    grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
+  };
+  const ENVS = {
+    tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
+    spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
+    cielo: ['Cielo', 'radial-gradient(ellipse 30% 9% at 20% 18%, rgba(255,255,255,.9), transparent 70%), radial-gradient(ellipse 35% 10% at 78% 30%, rgba(255,255,255,.8), transparent 70%), linear-gradient(180deg, #4aa8f0 0%, #8fd0ff 55%, #d6f0ff 100%)'],
+    giardino: ['Giardino', 'radial-gradient(circle at 15% 85%, #ffd6e7 0 5px, transparent 6px) 0 0/90px 90px, radial-gradient(circle at 60% 40%, #fff3a6 0 4px, transparent 5px) 0 0/110px 110px, linear-gradient(180deg, #9be08f 0%, #5fb85d 60%, #3f8f45 100%)'],
+    festa: ['Festa', 'radial-gradient(circle at 20% 30%, #ffd166 0 5px, transparent 6px) 0 0/120px 120px, radial-gradient(circle at 70% 60%, #ef476f 0 4px, transparent 5px) 0 0/140px 140px, radial-gradient(circle at 40% 80%, #06d6a0 0 4px, transparent 5px) 0 0/100px 100px, radial-gradient(circle at 85% 15%, #4cc9f0 0 4px, transparent 5px) 0 0/130px 130px, linear-gradient(160deg, #3a2a9e 0%, #7b3fe4 50%, #d64fa8 100%)'],
+    lilla: ['Lilla', 'linear-gradient(160deg, #f3d9ff 0%, #c9a7f2 50%, #8f7ad6 100%)'],
+    lounge: ['Sala lounge', 'radial-gradient(ellipse 90% 70% at 50% 40%, #3a2a1f 0%, #1a120c 60%, #0b0806 100%)'],
+    notte: ['Notte blu', 'radial-gradient(ellipse 90% 70% at 50% 35%, #1c2a4a 0%, #0c1426 55%, #05080f 100%), radial-gradient(circle at 20% 20%, #fff 0 1px, transparent 1.5px) 0 0/90px 90px'],
+    legno: ['Legno', 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,.65) 100%), repeating-linear-gradient(90deg, #5a3a22 0 38px, #4e321d 38px 40px, #634127 40px 78px, #4a2f1b 78px 80px)'],
+    velluto: ['Velluto rosso', 'radial-gradient(ellipse 85% 65% at 50% 40%, #5c1520 0%, #2b0910 60%, #120306 100%), repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.025) 0 2px, transparent 2px 6px)'],
+    grafite: ['Grafite', 'radial-gradient(ellipse 85% 65% at 50% 40%, #33363b 0%, #1a1c1f 60%, #0b0c0d 100%)'],
+    smeraldo: ['Smeraldo', 'radial-gradient(ellipse 85% 65% at 50% 40%, #1d4a3c 0%, #0d2620 60%, #05110e 100%)'],
+  };
+  // scelte personali (valgono solo su questo dispositivo); 'foto' = una tua immagine
+  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'tramonto');
+  const photos = { felt: store.get('pta_feltimg', ''), env: store.get('pta_envimg', '') };
+  const imgUrl = u => !u ? '' : /^data:/.test(u) ? u : serverUrl() + u;
+  let themeShown = '';
+  function applyTheme() {
+    // se l'organizzatore ha scelto l'aspetto per tutti, vale il suo
+    const T = (S && S.theme) || { felt, env, feltImg: photos.felt, envImg: photos.env };
+    const key = JSON.stringify([T.felt, T.env, T.feltImg && T.feltImg.slice(0, 80), T.envImg && T.envImg.slice(0, 80), T.feltImg && T.feltImg.length, T.envImg && T.envImg.length]);
+    const r = document.documentElement.style;
+    if (key !== themeShown) {
+      themeShown = key;
+      if (T.felt === 'foto' && T.feltImg) {
+        r.setProperty('--felt-a', '#2c3a33'); r.setProperty('--felt-b', '#121a16');
+        r.setProperty('--felt-bg', `linear-gradient(rgba(0,0,0,.3), rgba(0,0,0,.3)), url("${imgUrl(T.feltImg)}") center / cover no-repeat`);
+      } else {
+        const f = FELTS[T.felt] || FELTS.verde;
+        r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.removeProperty('--felt-bg');
+      }
+      if (T.env === 'foto' && T.envImg) r.setProperty('--env', `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url("${imgUrl(T.envImg)}") center / cover no-repeat`);
+      else r.setProperty('--env', (ENVS[T.env] || ENVS.tramonto)[1]);
+    }
+    document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
+    document.querySelectorAll('#envSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === env));
+    ['felt', 'env'].forEach(k => { const i = document.querySelector(`#${k}Swatches .swatch[data-k="foto"] i`); if (i) i.style.background = photos[k] ? `url("${photos[k]}") center / cover` : ''; });
+    renderLookRoom();
+  }
+  function swatch(k, label, bg, onPick) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.dataset.k = k;
+    const i = document.createElement('i'); i.style.background = bg; b.append(i, document.createTextNode(label));
+    b.onclick = () => { onPick(k); Sfx.click(); }; return b;
+  }
+  Object.entries(FELTS).forEach(([k, [l, a, z]]) => $('feltSwatches').appendChild(swatch(k, l,
+    `radial-gradient(ellipse at 50% 40%, ${a}, ${z})`, k => { felt = k; store.set('pta_felt', k); applyTheme(); })));
+  Object.entries(ENVS).forEach(([k, [l, bg]]) => $('envSwatches').appendChild(swatch(k, l, bg,
+    k => { env = k; store.set('pta_env', k); applyTheme(); })));
+  // la tua foto o immagine: per il panno del tavolo e per lo sfondo
+  async function shrinkImage(file, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      let k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      for (let q = 0.82, n = 0; n < 6; n++) {
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const d = cv.toDataURL('image/jpeg', q);
+        if (d.length < 900000) return d;
+        k *= 0.8; q = Math.max(0.6, q - 0.06);
+      }
+    } finally { URL.revokeObjectURL(url); }
+    throw new Error('troppo grande');
+  }
+  function photoSwatch(kind) {
+    const b = document.createElement('label'); b.className = 'swatch photo'; b.dataset.k = 'foto';
+    const i = document.createElement('i'); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+    b.append(i, document.createTextNode('📷 La tua foto'), inp);
+    b.addEventListener('click', e => { if (photos[kind] && e.target !== inp && !e.altKey) { e.preventDefault(); choosePhoto(kind, b, inp); } });
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+      try {
+        const d = await shrinkImage(f, kind === 'env' ? 1600 : 1200);
+        photos[kind] = d; store.set(kind === 'env' ? 'pta_envimg' : 'pta_feltimg', d);
+        if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); }
+        applyTheme(); toast(kind === 'env' ? 'Foto impostata come sfondo' : 'Foto impostata sul tavolo'); Sfx.click();
+      } catch { toast('Non riesco a usare questa immagine: prova con una foto JPG o PNG.'); }
+    });
+    return b;
+  }
+  // se la foto c'è già: un tocco la usa, «Cambia foto» ne sceglie un'altra
+  function choosePhoto(kind, b, inp) {
+    const isOn = (kind === 'env' ? env : felt) === 'foto';
+    if (!isOn) { if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); } applyTheme(); Sfx.click(); }
+    else inp.click();
+  }
+  $('feltSwatches').appendChild(photoSwatch('felt'));
+  $('envSwatches').appendChild(photoSwatch('env'));
+  // l'organizzatore (o chi ha il permesso) può dare a tutti il suo aspetto del tavolo
+  function renderLookRoom() {
+    const box = $('lookRoom'); if (!box) return;
+    const can = !!(S && S.perms && S.perms.includes('look'));
+    const imposed = !!(S && S.theme);
+    box.hidden = !S;
+    $('lookRoomNote').textContent = imposed
+      ? (can ? 'Ora tutti al tavolo vedono l\'aspetto che hai scelto per loro.' : 'L\'organizzatore ha scelto l\'aspetto del tavolo per tutti: le tue scelte torneranno a valere quando lascerà scegliere a ognuno.')
+      : (can ? 'Ognuno vede i colori che ha scelto. Puoi far vedere a tutti il tuo tavolo e il tuo sfondo (anche le tue foto).' : 'Le tue scelte valgono solo sul tuo dispositivo.');
+    $('lookRoomSet').hidden = !can; $('lookRoomFree').hidden = !(can && imposed);
+  }
+  $('lookRoomSet').addEventListener('click', () => {
+    const data = { felt: felt === 'foto' && !photos.felt ? 'verde' : felt, env: env === 'foto' && !photos.env ? 'tramonto' : env };
+    if (data.felt === 'foto') data.feltImg = photos.felt;
+    if (data.env === 'foto') data.envImg = photos.env;
+    toast('Invio l\'aspetto del tavolo…');
+    socket.emit('theme', data, res => toast(res && res.ok ? 'Ora tutti vedono il tuo tavolo' : (res && res.error) || 'Operazione non riuscita'));
+  });
+  $('lookRoomFree').addEventListener('click', () => socket.emit('theme', null, res => toast(res && res.ok ? 'Ognuno torna a scegliere i suoi colori' : (res && res.error) || 'Operazione non riuscita')));
+  applyTheme();
+
+  // ---------- suoni ----------
+  function updSound() {
+    $('soundBtn').textContent = Sfx.enabled ? '🔊' : '🔇';
+    $('soundToggle').textContent = Sfx.enabled ? 'Suoni attivi' : 'Suoni spenti';
+    $('soundVol').value = Math.round(Sfx.volume * 100);
+  }
+  $('soundBtn').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); if (Sfx.enabled) Sfx.turn(); };
+  $('soundToggle').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); };
+  $('soundVol').oninput = e => Sfx.setVolume(e.target.value / 100);
+  $('soundTest').onclick = () => { if (!Sfx.enabled) { Sfx.setEnabled(true); updSound(); } Sfx.demo(); };
+  updSound();
+  const openLook = () => openSheet('lookSheet');
+  $('lookBtn').onclick = openLook; $('homeLook').onclick = openLook;
+
+  // ---------- avatar e giocatori memorizzati ----------
+  const AVATARS = 120;
+  const avSrc = n => (typeof n === 'string' && n[0] === 'c') ? `${serverUrl()}/avatar/${n.slice(1)}`
+    : `avatars/${String(n || 1).padStart(3, '0')}.svg`;
+  let myAvatar = store.get('pta_avatar', '');
+  if (!/^c[0-9a-f]{12}$/.test(myAvatar)) { myAvatar = +myAvatar; if (!(myAvatar >= 1 && myAvatar <= AVATARS)) { myAvatar = 1 + Math.floor(Math.random() * AVATARS); store.set('pta_avatar', myAvatar); } }
+  const avImg = (n, cls) => {
+    const i = document.createElement('img'); i.className = 'av ' + (cls || ''); i.src = avSrc(n); i.alt = ''; i.loading = 'lazy';
+    i.onerror = () => { i.onerror = null; i.src = avSrc(1); }; return i;
+  };
+  function setAvatar(n, notify) {
+    myAvatar = n; store.set('pta_avatar', n); $('avatarImg').src = avSrc(n);
+    const name = $('name').value.trim();
+    if (name) rememberPlayer(name, n);
+    if (notify && socket && S) socket.emit('avatar', n);
+  }
+  let saved = [];
+  try { saved = JSON.parse(store.get('pta_players', '[]')) || []; } catch { saved = []; }
+  let serverPlayers = [];
+  function rememberPlayer(name, avatar) {
+    saved = [{ name, avatar }, ...saved.filter(p => p.name.toLowerCase() !== name.toLowerCase())].slice(0, 30);
+    store.set('pta_players', JSON.stringify(saved)); renderKnown();
+  }
+  function renderKnown() {
+    const seen = new Set(), list = [];
+    [...saved, ...serverPlayers].forEach(p => { const k = p.name.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(p); } });
+    const box = $('known'); box.innerHTML = '';
+    $('knownWrap').hidden = !list.length;
+    const cur = $('name').value.trim().toLowerCase();
+    list.forEach(p => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'chip-player' + (p.name.toLowerCase() === cur ? ' on' : '');
+      b.append(avImg(p.avatar), document.createTextNode(p.name));
+      b.onclick = () => { $('name').value = p.name; store.set('pta_name', p.name); setAvatar(p.avatar || myAvatar); renderKnown(); homeErr(); Sfx.click(); };
+      box.appendChild(b);
+    });
+  }
+  async function loadPlayers() {
+    try { serverPlayers = await (await fetch(serverUrl() + '/api/giocatori')).json(); } catch { serverPlayers = []; }
+    renderKnown();
+  }
+  $('name').addEventListener('input', renderKnown);
+  $('avatarImg').src = avSrc(myAvatar);
+  const grid = $('avatarGrid');
+  for (let n = 1; n <= AVATARS; n++) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'av-opt'; b.dataset.n = n;
+    b.setAttribute('aria-label', 'Avatar ' + n);
+    b.appendChild(avImg(n));
+    b.onclick = () => { setAvatar(n, true); closeSheets(); toast('Avatar aggiornato'); Sfx.click(); };
+    grid.appendChild(b);
+  }
+  function openAvatars() {
+    grid.querySelectorAll('.av-opt').forEach(b => b.classList.toggle('on', +b.dataset.n === myAvatar));
+    $('uploadMsg').textContent = '';
+    openSheet('avatarSheet');
+    const on = grid.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+  }
+  $('avatarBtn').addEventListener('click', openAvatars);
+  $('menuAvatar').addEventListener('click', openAvatars);
+  // foto personale: ritaglio quadrato al centro, 160 px, JPEG
+  $('avatarFile').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const msg = $('uploadMsg'); msg.textContent = 'Preparo la foto…';
+    try {
+      const url = URL.createObjectURL(f);
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 160;
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 3, side, side, 0, 0, 160, 160);
+      URL.revokeObjectURL(url);
+      let data = cv.toDataURL('image/jpeg', 0.85);
+      if (data.length > 55000) data = cv.toDataURL('image/jpeg', 0.65);
+      if (!socket || !socket.connected) { msg.textContent = 'Serve la connessione al server per caricare la foto.'; return; }
+      msg.textContent = 'Carico la foto…';
+      socket.emit('uploadAvatar', data, res => {
+        if (!res || !res.ok) { msg.textContent = (res && res.error) || 'Caricamento non riuscito.'; return; }
+        setAvatar(res.avatar, true); closeSheets(); toast('Foto impostata come avatar'); Sfx.join();
+      });
+    } catch { msg.textContent = 'Non riesco a leggere questa immagine. Prova con una foto JPG o PNG.'; }
+  });
+  renderKnown();
+
+  // ---------- classifica in diretta ----------
+  let live = [];
+  function renderLive() {
+    [$('liveBoard'), $('globalBoard')].forEach(ol => {
+      ol.innerHTML = '';
+      if (!live.length) { ol.innerHTML = '<li class="empty"><span class="hint">Ancora nessuna mano giocata.</span></li>'; return; }
+      live.forEach(r => ol.appendChild(boardRow(r.name, r.saldo, `${fmt(r.mani)} mani · ${fmt(r.vinte)} vinte` + (r.serate ? ` · ${r.serate} ${r.serate > 1 ? 'serate' : 'serata'}` : ''), r.avatar)));
+    });
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    ['tableBoard', 'liveBoard'].forEach(id => $(id).hidden = id !== t.dataset.tab);
+    $('resetRankBtn').hidden = !(hasPerm('resetRanking') && t.dataset.tab === 'liveBoard');
+  }));
+
+  const hasPerm = k => !!(S && S.perms && S.perms.includes(k));
+
+  // ---------- connessione ----------
+  function connect() {
+    if (socket) socket.close();
+    socket = io(serverUrl(), { transports: ['websocket', 'polling'], reconnectionDelayMax: 4000 });
+    socket.on('connect', () => { $('conn').hidden = true; if (roomCode) join(roomCode, true); });
+    socket.on('disconnect', () => { $('conn').hidden = false; });
+    socket.on('connect_error', () => {
+      $('conn').hidden = false;
+      $('conn').textContent = packaged ? 'Server non raggiungibile. Controlla l\'indirizzo server.' : 'Connessione al server…';
+    });
+    socket.on('state', st => {
+      const first = !S || S.code !== st.code;
+      const old = S; S = st; clockOffset = st.now - Date.now();
+      if (old && old.bb && st.bb > old.bb && !first) { Sfx.level(); toast(`I bui salgono a ${fmt(st.sb)}/${fmt(st.bb)}`); }
+      if (first) { prevSeq = st.logSeq; prevHand = st.handNo; } else fx(old);
+      if (!old || JSON.stringify(old.theme) !== JSON.stringify(st.theme) || JSON.stringify(old.perms) !== JSON.stringify(st.perms)) applyTheme();
+      render();
+      endgameFx(first);
+    });
+    socket.on('chat', m => addChat(m, true));
+    socket.on('throw', t => onThrow(t));
+    socket.on('chatHistory', list => { $('chatList').innerHTML = ''; list.forEach(m => addChat(m, false)); });
+    socket.on('classifica', list => { live = list || []; renderLive(); });
+    socket.on('notice', t => toast(t));
+    socket.on('kicked', ({ by }) => {
+      roomCode = ''; store.del('pta_room'); store.del('pta_last'); S = null; showHome();
+      toast(`${by} ti ha allontanato dal tavolo.`);
+    });
+    socket.on('closed', ({ by }) => {
+      roomCode = ''; store.del('pta_room'); store.del('pta_last'); S = null; showHome();
+      toast(`${by} ha chiuso il tavolo. Grazie per la partita!`);
+    });
+    loadPlayers();
+  }
+
+  // ---------- home ----------
+  const myName = () => { const n = $('name').value.trim(); store.set('pta_name', n); return n; };
+  function homeErr(t) { $('homeErr').textContent = t || ''; }
+  function join(code, silent, watch) {
+    const name = myName();
+    socket.emit('join', { code, name, token, avatar: myAvatar, watch: !!watch }, res => {
+      if (!res.ok) {
+        if (silent) { roomCode = ''; store.del('pta_room'); showHome(); }
+        else { homeErr(res.error); if (code === store.get('pta_last', '')) { store.del('pta_last'); renderBack(); } }
+        return;
+      }
+      if (name) rememberPlayer(name, myAvatar);
+      enterRoom(res.code);
+      if (res.note) toast(res.note);
+    });
+  }
+  // dopo essere usciti si può rientrare a guardare il tavolo
+  function renderBack() {
+    const c = store.get('pta_last', '');
+    $('backBox').hidden = !c;
+    $('backCode').textContent = c;
+  }
+  $('backBtn').addEventListener('click', () => {
+    const c = store.get('pta_last', ''); if (!c) return;
+    homeErr();
+    if (!socket || !socket.connected) return homeErr('Connessione al server in corso: riprova tra poco.');
+    join(c, false, true);
+  });
+  $('watchBtn').addEventListener('click', () => {
+    homeErr();
+    if (!myName()) return homeErr('Scrivi il tuo nome prima di entrare.');
+    const c = $('code').value.trim().toUpperCase();
+    if (c.length !== 6) return homeErr('Il codice ha 6 caratteri.');
+    join(c, false, true);
+  });
+  $('joinForm').addEventListener('submit', e => {
+    e.preventDefault(); homeErr();
+    if (!myName()) return homeErr('Scrivi il tuo nome prima di entrare.');
+    const c = $('code').value.trim().toUpperCase();
+    if (c.length !== 6) return homeErr('Il codice ha 6 caratteri.');
+    join(c, false);
+  });
+  let tableMode = 'normal';
+  document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => {
+    tableMode = b.dataset.mode;
+    document.querySelectorAll('.mode').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+    document.querySelectorAll('.normal-only').forEach(e => e.hidden = tableMode === 'fast');
+    document.querySelectorAll('.fast-only').forEach(e => e.hidden = tableMode !== 'fast');
+    Sfx.click();
+  }));
+  $('createBtn').addEventListener('click', () => {
+    homeErr();
+    if (!myName()) return homeErr('Scrivi il tuo nome prima di creare il tavolo.');
+    socket.emit('create', {
+      name: myName(), token, avatar: myAvatar,
+      settings: { stack: +$('setStack').value, bb: +$('setBB').value, maxSeats: +$('setSeats').value,
+        levelMinutes: +$('setLevel').value, closeBB: +$('setClose').value, closeLevels: +$('setCloseFast').value, rebuyBB: +$('setRebuy').value, mode: tableMode },
+    }, res => { if (!res.ok) return homeErr(res.error); rememberPlayer(myName(), myAvatar); enterRoom(res.code); });
+  });
+  function enterRoom(code) {
+    roomCode = code; store.set('pta_room', code); store.set('pta_last', code);
+    $('home').hidden = true; $('game').hidden = false; Sfx.join();
+    requestAnimationFrame(layoutFooter);
+  }
+  function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); renderBack(); applyTheme(); }
+
+  // fogli
+  const SHEETS = ['menu', 'boardSheet', 'serverSheet', 'avatarSheet', 'lookSheet'];
+  function openSheet(id) { closeSheets(); $(id).hidden = false; }
+  function closeSheets() { SHEETS.forEach(i => $(i).hidden = true); }
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).hidden = true));
+  $('showBoard').addEventListener('click', async () => {
+    openSheet('boardSheet'); renderLive();
+    try { live = await (await fetch(serverUrl() + '/api/classifica')).json(); renderLive(); } catch {}
+  });
+  $('showServer').addEventListener('click', () => { $('serverUrl').value = serverUrl(); openSheet('serverSheet'); });
+  $('serverSave').addEventListener('click', () => {
+    let u = $('serverUrl').value.trim().replace(/\/+$/, '');
+    if (u && !/^https?:\/\//.test(u)) u = 'https://' + u;
+    store.set('pta_server', u); closeSheets(); toast('Indirizzo salvato'); connect();
+  });
+  function boardRow(name, v, sub, avatar) {
+    const li = document.createElement('li');
+    li.appendChild(avImg(avatar || 1, 'sm'));
+    const n = document.createElement('span'); n.textContent = name;
+    if (sub) { const s = document.createElement('small'); s.textContent = sub; n.appendChild(s); }
+    const val = document.createElement('span');
+    val.className = 'v ' + (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+    val.textContent = (v > 0 ? '+' : '') + fmt(v);
+    li.append(n, val);
+    return li;
+  }
+
+  // ---------- effetti: suoni e scritte delle azioni ----------
+  const badges = new Map();          // seat -> { text, cls, until }
+  function seatByLine(line) {
+    let best = -1, len = 0;
+    S.seats.forEach((p, i) => { if (p && line.startsWith(p.name + ' ') && p.name.length > len) { best = i; len = p.name.length; } });
+    return best;
+  }
+  function badge(seat, text, cls) { if (seat >= 0) badges.set(seat, { text, cls, until: Date.now() + 2200 }); }
+  function fx(old) {
+    const n = Math.min(S.logSeq - prevSeq, S.log.length);
+    prevSeq = S.logSeq;
+    if (n <= 0) return;
+    const lines = S.log.slice(-n);
+    let delay = 0;
+    const later = f => { setTimeout(f, delay); delay += 120; };
+    lines.forEach(line => {
+      const seat = seatByLine(line);
+      if (/^— Mano n/.test(line)) { badges.clear(); later(Sfx.deal); }
+      else if (/ passa$/.test(line)) { badge(seat, 'Passa', 'fold'); later(Sfx.fold); }
+      else if (/ fa check$/.test(line)) { badge(seat, 'Check'); later(Sfx.check); }
+      else if (/ mostra /.test(line)) { later(Sfx.flip); }
+      else if (/^All-in: si scoprono/.test(line)) { later(() => { Sfx.flip(); setTimeout(Sfx.flip, 120); setTimeout(Sfx.flip, 240); }); toast('All-in: carte scoperte'); }
+      else if (/\(sit-out\) paga/.test(line)) { badge(seat, 'Sit-out: paga il buio'); later(() => Sfx.chips(2)); }
+      else if (/ chiama /.test(line)) {
+        const allin = /all-in/.test(line);
+        badge(seat, allin ? 'All-in' : 'Chiama', allin ? 'allin' : ''); later(allin ? Sfx.allin : () => Sfx.chips(3));
+      } else if (/ (punta|rilancia a) /.test(line)) {
+        const allin = /all-in/.test(line), m = line.match(/ (punta|rilancia a) (\d+)/);
+        badge(seat, allin ? 'All-in' : `${m[1] === 'punta' ? 'Punta' : 'Rilancia'} ${fmt(m[2])}`, allin ? 'allin' : 'raise');
+        later(allin ? Sfx.allin : Sfx.raise);
+      } else if (/^(Flop|Turn|River):/.test(line)) { later(/^Flop/.test(line) ? () => { Sfx.flip(); setTimeout(Sfx.flip, 90); setTimeout(Sfx.flip, 180); } : Sfx.flip); }
+      else if (/ (vince|dividono) /.test(line)) {
+        const me = S.you >= 0 && S.seats[S.you];
+        const won = me && line.split(/ (vince|dividono) /)[0].split(' e ').includes(me.name);
+        const iPlayed = me && old && old.seats[S.you] && old.seats[S.you].inHand && !old.seats[S.you].folded;
+        later(won ? Sfx.win : (iPlayed && S.result && S.result.showdown ? Sfx.lose : Sfx.collect));
+      }
+    });
+    if (S.handNo !== prevHand) prevHand = S.handNo;
+  }
+
+  // ---------- valore della mano (le tue carte + quelle in tavola) ----------
+  const RV = c => '23456789TJQKA'.indexOf(c[0]) + 2;
+  const PL = { 14: 'Assi', 13: 'Re', 12: 'Donne', 11: 'Fanti' }, SG = { 14: 'Asso', 13: 'Re', 12: 'Donna', 11: 'Fante' };
+  const pl = v => PL[v] || String(v), sg = v => SG[v] || String(v);
+  function score5(cards) {
+    const v = cards.map(RV).sort((a, b) => b - a);
+    const flush = cards.length === 5 && cards.every(c => c[1] === cards[0][1]);
+    const u = [...new Set(v)];
+    let st = 0;
+    if (cards.length === 5 && u.length === 5) { if (v[0] - v[4] === 4) st = v[0]; else if (v[0] === 14 && v[1] === 5) st = 5; }
+    const cnt = {}; v.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+    const g = Object.entries(cnt).map(([r, n]) => [n, +r]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    const by = g.map(x => x[1]);
+    if (st && flush) return [8, st];
+    if (g[0][0] === 4) return [7, ...by];
+    if (g[0][0] === 3 && g[1] && g[1][0] >= 2) return [6, ...by];
+    if (flush) return [5, ...v];
+    if (st) return [4, st];
+    if (g[0][0] === 3) return [3, ...by];
+    if (g[0][0] === 2 && g[1] && g[1][0] === 2) return [2, ...by];
+    if (g[0][0] === 2) return [1, ...by];
+    return [0, ...v];
+  }
+  const cmpS = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  function bestHand(cards) {
+    if (cards.length <= 5) return score5(cards);
+    let best = null;
+    const n = cards.length, k = n - 5;
+    const idx = [...Array(n).keys()];
+    const combos = k === 1 ? idx.map(i => [i]) : idx.flatMap(i => idx.filter(j => j > i).map(j => [i, j]));
+    combos.forEach(ex => { const s = score5(cards.filter((_, i) => !ex.includes(i))); if (!best || cmpS(s, best) > 0) best = s; });
+    return best;
+  }
+  function handName(cards) {
+    if (!cards || cards.length < 2 || cards.includes('??')) return '';
+    const s = bestHand(cards);
+    switch (s[0]) {
+      case 8: return s[1] === 14 ? 'Scala reale!' : `Scala colore al ${sg(s[1])}`;
+      case 7: return `Poker di ${pl(s[1])}`;
+      case 6: return `Full di ${pl(s[1])} e ${pl(s[2])}`;
+      case 5: return `Colore al ${sg(s[1])}`;
+      case 4: return `Scala al ${sg(s[1])}`;
+      case 3: return `Tris di ${pl(s[1])}`;
+      case 2: return `Doppia coppia, ${pl(s[1])} e ${pl(s[2])}`;
+      case 1: return `Coppia di ${pl(s[1])}`;
+      default: {
+        // con le sole due carte: segnala se sono dello stesso seme o vicine
+        if (cards.length === 2) {
+          const suited = cards[0][1] === cards[1][1];
+          const gap = Math.abs(RV(cards[0]) - RV(cards[1]));
+          return `${sg(s[1])} alto` + (suited ? ', stesso seme' : '') + (gap === 1 || (gap === 12) ? ', in scala' : '');
+        }
+        return `Carta alta: ${sg(s[1])}`;
+      }
+    }
+  }
+
+  // ---------- rendering ----------
+  const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
+  function cardEl(c, extra) {
+    const d = document.createElement('div');
+    if (c === '??') { d.className = 'card back' + (extra ? ' ' + extra : ''); return d; }
+    d.className = 'card' + (c[1] === 'h' || c[1] === 'd' ? ' red' : '') + (extra ? ' ' + extra : '');
+    d.innerHTML = `${c[0] === 'T' ? '10' : c[0]}<i>${SUIT[c[1]]}</i>`;
+    d.setAttribute('aria-label', c);
+    return d;
+  }
+  const CHIP_COLORS = ['#c0392b', '#2471a3', '#1e8449', '#7d3c98', '#111'];
+  function chipStack(amount) {
+    const s = document.createElement('span'); s.className = 'stack';
+    const n = Math.min(5, 1 + Math.floor(Math.log10(Math.max(1, amount)) * 1.4));
+    for (let k = 0; k < n; k++) {
+      const c = document.createElement('span'); c.className = 'chip';
+      c.style.setProperty('--c', CHIP_COLORS[(k + Math.floor(amount / 7)) % CHIP_COLORS.length]);
+      c.style.top = -k * 3 + 'px'; s.appendChild(c);
+    }
+    return s;
+  }
+
+  function render() {
+    if (!S) return;
+    $('tCode').textContent = S.code;
+    renderTopInfo();
+    const playing = S.started && S.phase !== 'waiting';
+    const seated = S.seats.filter(Boolean).length;
+    // partita finita: resta un solo giocatore con fiches e non entra più nessuno
+    const alive = S.seats.filter(p => p && p.stack > 0);
+    const over = S.started && !playing && alive.length === 1 && S.blinds && !S.blinds.rebuyOpen;
+    $('champ').hidden = !over;
+    if (over) {
+      const w = alive[0];
+      $('champName').textContent = w.name;
+      const av = document.querySelector('.champ-av'); av.innerHTML = ''; av.appendChild(avImg(w.avatar));
+      $('champHint').textContent = (hasPerm('newGame') ? 'Per giocare ancora: menu ☰ → Nuova partita.' : 'In attesa che l\'organizzatore avvii una nuova partita.')
+        + (S.blinds.regOpen ? ' Possono ancora entrare nuovi giocatori con il codice.' : '');
+      if (!champShown) { champShown = true; Sfx.win(); }
+    } else champShown = false;
+    document.querySelector('.felt').classList.toggle('no-print', !playing);
+    $('lobby').hidden = playing || over;
+    $('boardWrap').hidden = !playing;
+    if (!playing) {
+      $('bigCode').textContent = S.code;
+      $('startBtn').hidden = !hasPerm('start') || S.started;
+      $('startBtn').disabled = seated < 2;
+      $('lobbyHint').textContent = S.started ? 'Servono almeno 2 giocatori con fiches.'
+        : hasPerm('start') ? (seated < 2 ? 'Manda il codice agli amici. Potrai iniziare quando ci sarà almeno un altro giocatore.' : `${seated} giocatori al tavolo.`)
+        : 'In attesa che l\'organizzatore inizi la partita.';
+    }
+    const potAmt = S.pot || (S.result ? S.result.pots.reduce((a, p) => a + p.amount, 0) : 0);
+    const pot = $('pot'); pot.innerHTML = '';
+    if (potAmt) { pot.append(chipStack(potAmt), document.createTextNode(`Piatto ${fmt(potAmt)}`)); }
+    const winCards = new Set();
+    if (S.result && S.result.showdown) S.result.pots.forEach(p => p.winners.forEach(w => {
+      const sh = S.seats[w] && S.seats[w].shown; if (sh) sh.cards.forEach(c => winCards.add(c));
+    }));
+    const b = $('board'); b.innerHTML = '';
+    S.board.forEach((c, i) => b.appendChild(cardEl(c, (i >= prevBoard ? 'deal' : '') + (winCards.size ? (winCards.has(c) ? ' win' : ' dim') : ''))));
+    prevBoard = S.board.length;
+    $('result').textContent = S.result ? S.result.pots.map((p, k) => {
+      const names = p.winners.map(w => S.seats[w] ? S.seats[w].name : '?').join(' e ');
+      const label = S.result.pots.length > 1 ? (k ? 'Piatto laterale: ' : 'Piatto principale: ') : '';
+      return `${label}${names} ${p.winners.length > 1 ? 'dividono' : 'vince'} ${fmt(p.amount)}${p.hand ? ' con ' + p.hand.toLowerCase() : ''}`;
+    }).join(' · ') : '';
+    renderSeats();
+    renderMe();
+    renderMenu();
+  }
+
+  // barra in alto: bui, prossimo livello, iscrizioni
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function renderTopInfo() {
+    if (!S) return;
+    const B = S.blinds || {}, el = $('tBlinds');
+    const parts = [`Bui ${fmt(S.sb)}/${fmt(S.bb)}`];
+    if (B.nextBb && B.levelEndsAt) {
+      const left = B.levelEndsAt - (Date.now() + clockOffset);
+      parts.push(left > 0 ? `<span class="lvl">${fmt(B.nextSb)}/${fmt(B.nextBb)} tra ${mmss(left)}</span>` : `<span class="lvl">${fmt(B.pendingSb)}/${fmt(B.pendingBb)} dalla prossima mano</span>`);
+    } else if (!S.started && B.minutes) parts.push(`salgono ogni ${B.minutes} min`);
+    if (B.pendingReset) parts.push('<span class="lvl">nuova partita a fine mano</span>');
+    else if (B.fast && !S.started) parts.push('<span class="lvl">⚡ tavolo veloce</span>');
+    else if (S.started && B.closeBB < 0) parts.push('<span class="reg closed">senza registrazione tardiva</span>');
+    else if (S.started && B.closeBB) parts.push(B.regOpen ? `<span class="reg">iscrizioni aperte</span>` : `<span class="reg closed">iscrizioni chiuse</span>`);
+    else parts.push(S.handNo ? 'mano ' + S.handNo : 'in attesa');
+    el.innerHTML = parts.join(' · ');
+  }
+  setInterval(renderTopInfo, 1000);
+
+  // posizione dei posti sull'ovale (in pixel, relativa al tavolo)
+  function geometry() {
+    const t = $('table'), W = t.clientWidth, H = t.clientHeight;
+    return { W, H, cx: W / 2, cy: H / 2, rx: W / 2, ry: H / 2 };
+  }
+  // i posti si distribuiscono sull'ovale in base a quanti giocatori sono seduti: il tavolo "si allarga" quando entra qualcuno
+  function seatXY(i, g, k = 1) {
+    const occ = S.seats.map((p, j) => (p ? j : -1)).filter(j => j >= 0);
+    const n = Math.max(2, occ.length);
+    const pos = occ.indexOf(i), mine = S.you >= 0 ? occ.indexOf(S.you) : 0;
+    const rel = ((pos - mine) % n + n) % n;
+    const a = Math.PI / 2 + rel * 2 * Math.PI / n;
+    const e = 2 / 3.2, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
+    return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
+  }
+  let resultShown = 0, champShown = false, prevSeatCards = '';
+  // scritte stampate sul panno: seguono una linea con la stessa forma del tavolo, un po' all'interno
+  // (sotto SOCIALPOKER, sopra il motto), tra i posti e il piatto
+  let feltKey = '';
+  function renderFeltPrint() {
+    const felt = document.querySelector('.felt'), box = document.querySelector('.felt-print');
+    if (!felt || !box) return;
+    const w = felt.clientWidth, h = felt.clientHeight; if (!w || !h) return;
+    const land = matchMedia('(orientation: landscape)').matches;
+    const key = `${w}x${h}${land}`; if (key === feltKey) return; feltKey = key;
+    const f = n => n.toFixed(1);
+    // forma interna: rettangolo con angoli ellittici, come il bordo del panno ma rimpicciolito
+    const shape = (ix, iy) => {
+      const W = w - 2 * ix, H = h - 2 * iy, rx = (land ? 0.3 : 0.5) * W, ry = (land ? 0.5 : 0.3) * H;
+      const L = ix, T = iy, R = ix + W, B = iy + H, my = h / 2;
+      return {
+        bottom: `M${f(L)},${f(my)} L${f(L)},${f(Math.max(my, B - ry))} A${f(rx)},${f(ry)} 0 0 0 ${f(L + rx)},${f(B)} L${f(R - rx)},${f(B)} A${f(rx)},${f(ry)} 0 0 0 ${f(R)},${f(Math.max(my, B - ry))} L${f(R)},${f(my)}`,
+        top: `M${f(L)},${f(my)} L${f(L)},${f(Math.min(my, T + ry))} A${f(rx)},${f(ry)} 0 0 1 ${f(L + rx)},${f(T)} L${f(R - rx)},${f(T)} A${f(rx)},${f(ry)} 0 0 1 ${f(R)},${f(Math.min(my, T + ry))} L${f(R)},${f(my)}`,
+      };
+    };
+    const kb = land ? 0.27 : 0.2, kt = land ? 0.24 : 0.19;
+    const sb = shape(w * 0.08, h * kb), st = shape(w * 0.08, h * kt);
+    let nameSize = Math.max(18, Math.min(46, Math.min(w, h) * 0.085)), mottoSize = Math.max(12, Math.min(22, Math.min(w, h) * 0.046));
+    box.innerHTML = `<svg class="fp-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+      <defs><path id="fpB" d="${sb.bottom}"/><path id="fpT" d="${st.top}"/></defs>
+      <text class="fp-name" dominant-baseline="central"><textPath href="#fpB" startOffset="50%" text-anchor="middle">SOCIALPOKER</textPath></text>
+      <text class="fp-motto" dominant-baseline="central"><textPath href="#fpT" startOffset="50%" text-anchor="middle">Il coro canta anche d'inverno</textPath></text>
+    </svg>`;
+    // le lettere si adattano: la scritta occupa al massimo una parte della curva
+    const fit = (sel, pathSel, size, share, spacing) => {
+      const t = box.querySelector(sel), p = box.querySelector(pathSel);
+      t.style.fontSize = size + 'px'; t.style.letterSpacing = spacing;
+      try {
+        const len = p.getTotalLength(), tl = t.getComputedTextLength();
+        if (tl > len * share) t.style.fontSize = Math.max(11, size * len * share / tl) + 'px';
+      } catch {}
+    };
+    fit('.fp-name', '#fpB', nameSize, land ? 0.34 : 0.42, w < 420 ? '.12em' : '.22em');
+    fit('.fp-motto', '#fpT', mottoSize, land ? 0.4 : 0.5, '.08em');
+  }
+
+  function renderSeats() {
+    const wrap = $('seats'); wrap.innerHTML = '';
+    const g = geometry(); if (!g.W) return;
+    const compact = S.seats.filter(Boolean).length >= 8, small = g.W < 520;
+    wrap.classList.toggle('compact', compact);
+    const winners = new Set();
+    if (S.result) S.result.pots.forEach(p => p.winners.forEach(w => winners.add(w)));
+    const newResult = S.result && resultShown !== S.handNo;
+    const winCards = new Set();
+    if (S.result && S.result.showdown) S.result.pots.forEach(q => q.winners.forEach(w => { const sh = S.seats[w] && S.seats[w].shown; if (sh) sh.cards.forEach(c => winCards.add(c)); }));
+    const meSeat = S.you >= 0 ? S.seats[S.you] : null, myKey = meSeat ? meSeat.cards.join() : '';
+    const myDeal = myKey !== prevSeatCards; prevSeatCards = myKey;
+    if (newResult) resultShown = S.handNo;
+    const lead = leaderSeat();
+    S.seats.forEach((p, i) => {
+      if (!p) return;
+      const pos = seatXY(i, g, 1.0);
+      // direzione verso il centro (per carte, mazziere e puntate)
+      let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      const el = document.createElement('div');
+      el.className = 'seat' + (compact ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
+        + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '');
+      el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+      el.dataset.seat = i;
+      const ava = document.createElement('div'); ava.className = 'ava'; ava.appendChild(avImg(p.avatar));
+      if (S.toAct === i && S.phase !== 'showdown') { const ar = document.createElement('div'); ar.className = 'turn-arrow'; ar.setAttribute('aria-label', 'Tocca a ' + p.name); el.appendChild(ar); }
+      const plate = document.createElement('div'); plate.className = 'plate';
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (i === S.you ? 'Tu' : p.name) + (p.host ? ' ★' : '');
+      const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? 'All-in' : fmt(p.stack);
+      plate.append(nm, st);
+      el.append(ava, plate);
+      // pulsante ben visibile per lanciare un oggetto a questo giocatore
+      if (S.you >= 0 && i !== S.you) {
+        const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'seat-throw'; tb.textContent = '🎯';
+        tb.title = 'Lancia un oggetto a ' + p.name; tb.setAttribute('aria-label', 'Lancia un oggetto a ' + p.name);
+        tb.addEventListener('click', e => { e.stopPropagation(); openThrowMenu(el, i); });
+        el.appendChild(tb);
+      }
+      // chipleader del momento: aureola, angioletti e striscione (sopra le carte, senza coprire il gioco)
+      if (i === lead) {
+        el.classList.add('is-leader');
+        const ld = document.createElement('div'); ld.className = 'leader'; ld.setAttribute('aria-label', p.name + ' è il chipleader');
+        ld.innerHTML = '<i class="l-ribbon">CHIPLEADER</i><i class="l-halo"></i><b class="l-ang a1">👼</b><b class="l-ang a2">👼</b><b class="l-ang a3">👼</b>';
+        el.appendChild(ld);
+      }
+      // valore della mano, ben visibile sotto la targhetta del giocatore
+      let hv = '', tag = '';
+      if (i === S.you && p.cards.length === 2 && !(p.folded && S.phase !== 'waiting')) hv = p.shown ? p.shown.name : handName(p.cards.concat(S.board));
+      else if (p.shown) hv = p.shown.name;
+      else if ((p.showed || p.exposed) && p.cards.length === 2 && p.cards[0] !== '??') { hv = handName(p.cards.concat(S.board)); if (p.showed) tag = 'Mostra'; }
+      if (hv || tag) {
+        const s = document.createElement('div'); s.className = 'hv' + (i === S.you ? ' mine' : '');
+        if (tag) { const t = document.createElement('span'); t.className = 'showtag'; t.textContent = tag; s.appendChild(t); }
+        if (hv) { const t = document.createElement('span'); t.textContent = hv; s.appendChild(t); }
+        el.appendChild(s);
+      }
+      // carte: al centro, sopra l'avatar del giocatore (anche le tue)
+      if (p.cards.length) {
+        el.classList.add('has-cards');
+        const c = document.createElement('div'); c.className = 'hole' + (i === S.you ? ' mine' : '');
+        const dim = p.inHand && p.folded && S.phase !== 'waiting';
+        p.cards.forEach(cc => c.appendChild(cardEl(cc, (dim ? 'dim' : '') + (winCards.size && winCards.has(cc) ? ' win' : '') + (i === S.you && myDeal ? ' deal' : ''))));
+        el.appendChild(c);
+      }
+      const bd = badges.get(i);
+      if (bd && bd.until > Date.now() && !winners.has(i)) { const x = document.createElement('div'); x.className = 'badge ' + (bd.cls || ''); x.textContent = bd.text; el.appendChild(x); }
+      if (newResult && winners.has(i)) {
+        const amt = S.result.pots.filter(q => q.winners.includes(i)).reduce((a, q) => a + Math.floor(q.amount / q.winners.length), 0);
+        const gn = document.createElement('div'); gn.className = 'gain'; gn.textContent = '+' + fmt(amt); el.appendChild(gn);
+      }
+      wrap.appendChild(el);
+      if (S.dealer === i && S.handNo) {
+        const d = document.createElement('div'); d.className = 'dbtn'; d.textContent = 'D';
+        const D = compact ? 44 : 56, px = -dy, py = dx;           // di lato rispetto alla direzione del centro
+        d.style.left = pos.x + dx * D + px * (compact ? 34 : 44) + 'px'; d.style.top = pos.y + dy * D + py * (compact ? 26 : 34) + 'px';
+        wrap.appendChild(d);
+      }
+      if (p.bet > 0) {
+        const bp = seatXY(i, g, matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4);   // puntate verso il piatto, oltre le scritte del panno
+        const bet = document.createElement('div'); bet.className = 'bet';
+        bet.style.left = bp.x + 'px'; bet.style.top = bp.y + 'px';
+        bet.append(chipStack(p.bet), document.createTextNode(fmt(p.bet)));
+        wrap.appendChild(bet);
+      }
+    });
+    bubbles.forEach((b, name) => showBubble(name, b.text, b.until));
+    renderFeltPrint();
+  }
+
+  function renderMe() {
+    const me = S.you >= 0 ? S.seats[S.you] : null;
+    $('myCards').hidden = true;                 // le tue carte ora sono sul tuo posto al tavolo
+    const info = $('myInfo');
+    if (!me) {
+      info.innerHTML = '<b>Spettatore</b><span class="net"></span>';
+      info.querySelector('.net').textContent = S.canSit ? 'Puoi tornare a sederti quando vuoi.' : 'Stai guardando la partita.';
+      if (S.canSit) {
+        const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'sitout on';
+        sb.textContent = '🪑 Torna a sederti';
+        sb.onclick = sitDown; info.appendChild(sb);
+      }
+    } else {
+      const net = me.net;
+      info.innerHTML = `<b>${fmt(me.stack)}</b>` +
+        `<span class="net">${net >= 0 ? '+' : ''}${fmt(net)} nella serata</span>`;
+      const so = document.createElement('button'); so.type = 'button';
+      so.className = 'sitout' + (me.sitOut || me.sittingOut ? ' on' : '');
+      so.textContent = me.sitOut ? '▶ Torna a giocare' : '⏸ Sit-out (salta le prossime mani)';
+      so.onclick = () => { socket.emit('sitout', !me.sitOut); Sfx.click(); };
+      if (me.stack > 0) info.appendChild(so);
+      if (me.sitOut && me.stack > 0) {
+        const n = document.createElement('span'); n.className = 'sitout-note';
+        n.textContent = me.autoSitOut ? 'Sit-out per inattività: non ricevi carte, ma paghi i bui.' : 'Sei in sit-out: non ricevi carte, ma paghi i bui.';
+        info.insertBefore(n, so);
+      }
+    }
+    const act = $('actions'); act.innerHTML = ''; act.classList.remove('pre-mode');
+    const L = S.legal, myTurn = !!L;
+    if (myTurn && !prevTurn) { try { navigator.vibrate && navigator.vibrate(120); } catch {} Sfx.turn(); }
+    prevTurn = myTurn;
+    if (!myTurn) $('raisePanel').hidden = true;
+    $('me').classList.toggle('raising', !$('raisePanel').hidden);
+    if (!$('raisePanel').hidden) { act.hidden = true; layoutFooter(); return; }
+    act.hidden = false;
+    if (!me) { act.appendChild(waitEl(S.toAct >= 0 && S.seats[S.toAct] ? `Stai guardando · tocca a ${S.seats[S.toAct].name}` : 'Stai guardando la partita.')); return layoutFooter(); }
+    if (me.stack === 0 && !me.inHand || (me.stack === 0 && S.phase === 'showdown')) {
+      if (S.blinds && !S.blinds.rebuyOpen) { act.appendChild(waitEl('Hai finito le fiches: dalla prossima mano guardi la partita da spettatore.')); return layoutFooter(); }
+      const b = btn(`Rientra con ${fmt(S.blinds.rebuyAmount)} fiches`, 'act-raise', () => socket.emit('rebuy')); b.style.gridColumn = '1 / -1';
+      act.appendChild(b); return layoutFooter();
+    }
+    // a fine mano: puoi mostrare le tue carte a tutti (bluff o no)
+    if (S.phase === 'showdown' && me.inHand && me.cards.length === 2) {
+      const visible = me.showed || (S.result && S.result.showdown && !me.folded);
+      if (!visible) {
+        act.appendChild(btn('👁 Mostra le carte', 'act-show', () => { socket.emit('show'); Sfx.flip(); }));
+        return layoutFooter();
+      }
+    }
+    if (!myTurn) {
+      const inPlay = me.inHand && !me.folded && !me.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase);
+      if (inPlay) { act.classList.add('pre-mode'); renderPre(act, me); return layoutFooter(); }
+      let msg = '';
+      if (S.started && me.sitOut) msg = 'Sei in sit-out: tocca «Torna a giocare» per ricevere di nuovo le carte.';
+      else if (S.started && me.sittingOut) msg = 'Rientri alla prossima mano.';
+      else if (S.started && S.toAct >= 0 && S.seats[S.toAct]) msg = `Tocca a ${S.seats[S.toAct].name}`;
+      act.appendChild(waitEl(msg)); return layoutFooter();
+    }
+    // è il mio turno: se avevo preselezionato una mossa, la eseguo
+    if (pre && pre.hand === S.handNo) {
+      const p = pre; pre = null;
+      if (p.type === 'checkfold') return setTimeout(() => send(L.canCheck ? 'check' : 'fold'), 250);
+      if (p.type === 'check' && L.canCheck) return setTimeout(() => send('check'), 250);
+      if (p.type === 'call' && !L.canCheck && L.toCall === p.amount) return setTimeout(() => send('call'), 250);
+    }
+    pre = null;
+    act.appendChild(btn('Passa', 'act-fold', () => send('fold')));
+    act.appendChild(L.canCheck ? btn('Check', 'act-call', () => send('check'))
+      : btn(L.toCall >= me.stack ? `All-in ${fmt(L.toCall)}` : `Chiama ${fmt(L.toCall)}`, 'act-call', () => send('call')));
+    if (L.canRaise && me.stack > L.toCall) act.appendChild(btn(S.currentBet ? 'Rilancia' : 'Punta', 'act-raise', openRaise));
+    layoutFooter();
+  }
+  const waitEl = t => { const d = document.createElement('div'); d.className = 'wait'; d.textContent = t; return d; };
+  // preselezioni: si scelgono prima del proprio turno e partono da sole
+  let pre = null;
+  function renderPre(act, me) {
+    const toCall = Math.min((S.currentBet || 0) - me.bet, me.stack);
+    if (pre && pre.hand !== S.handNo) pre = null;
+    if (pre && pre.type === 'check' && toCall > 0) pre = null;          // qualcuno ha puntato: annullo
+    if (pre && pre.type === 'call' && pre.amount !== toCall) pre = null; // la puntata è cambiata: annullo
+    const opt = (type, label, amount) => {
+      const on = pre && pre.type === type;
+      const b = btn((on ? '☑ ' : '☐ ') + label, 'pre' + (on ? ' on' : ''), () => {
+        pre = on ? null : { type, amount, hand: S.handNo }; Sfx.click(); renderMe();
+      });
+      act.appendChild(b);
+    };
+    opt('checkfold', 'Check/Passa');
+    if (toCall <= 0) opt('check', 'Check');
+    else opt('call', (toCall >= me.stack ? 'All-in ' : 'Chiama ') + fmt(toCall), toCall);
+    const who = S.toAct >= 0 && S.seats[S.toAct] ? `Tocca a ${S.seats[S.toAct].name}` : '';
+    const w = waitEl(who); w.classList.add('small'); act.appendChild(w);
+  }
+  function btn(t, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; return b; }
+  const send = (type, amount) => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); socket.emit('action', { type, amount }); };
+  function layoutFooter() { document.documentElement.style.setProperty('--footer-h', $('me').offsetHeight + 'px'); }
+  window.addEventListener('resize', () => { layoutFooter(); if (S) renderSeats(); });
+
+  // ---------- rilancio ----------
+  const range = $('raiseRange');
+  function openRaise() {
+    const L = S.legal; if (!L) return;
+    range.min = L.minTo; range.max = L.maxTo; range.value = L.minTo;
+    $('raiseLabel').textContent = S.currentBet ? 'Rilancia a' : 'Punta';
+    $('raisePanel').hidden = false; $('actions').hidden = true;
+    const rc = $('raiseCards'); rc.innerHTML = '';
+    const me = S.seats[S.you]; if (me) me.cards.forEach(c => rc.appendChild(cardEl(c)));
+    $('me').classList.add('raising');
+    updRaise(); layoutFooter(); Sfx.click();
+  }
+  function updRaise() {
+    const v = +range.value, L = S.legal;
+    $('raiseVal').textContent = fmt(v);
+    $('raiseOk').textContent = v >= L.maxTo ? `All-in ${fmt(v)}` : `${S.currentBet ? 'Rilancia a' : 'Punta'} ${fmt(v)}`;
+  }
+  range.addEventListener('input', updRaise);
+  document.querySelectorAll('.presets button').forEach(b => b.addEventListener('click', () => {
+    const L = S.legal; if (!L) return;
+    const me = S.seats[S.you], potAfterCall = L.pot + L.toCall;
+    const target = { min: L.minTo, half: S.currentBet + Math.round(potAfterCall / 2), pot: S.currentBet + potAfterCall, all: L.maxTo }[b.dataset.p];
+    range.value = Math.max(L.minTo, Math.min(L.maxTo, target || me.bet)); updRaise(); Sfx.click();
+  }));
+  $('raiseCancel').addEventListener('click', () => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); render(); });
+  $('raiseOk').addEventListener('click', () => send('raise', +range.value));
+
+  // ---------- anello del tempo e scritte che scadono ----------
+  (function loop() {
+    if (S && S.deadline && S.toAct >= 0) {
+      const left = S.deadline - (Date.now() + clockOffset);
+      const ava = document.querySelector('.seat.turn .ava');
+      if (ava) ava.style.setProperty('--t', Math.max(0, Math.min(100, left / 300)));
+      if (S.legal && left < 5500 && left > 0) {
+        const sec = Math.ceil(left / 1000);
+        if (sec !== lastTick) { lastTick = sec; Sfx.tick(); }
+      }
+    }
+    requestAnimationFrame(loop);
+  })();
+  setInterval(() => {
+    let changed = false;
+    badges.forEach((b, k) => { if (b.until < Date.now()) { badges.delete(k); changed = true; } });
+    if (changed && S) renderSeats();
+  }, 500);
+
+  // ---------- lobby / menu ----------
+  $('startBtn').addEventListener('click', () => socket.emit('start'));
+  function invite() {
+    if (S.blinds && !S.blinds.regOpen) return toast('Le iscrizioni sono chiuse: nuovi giocatori non possono più entrare.');
+    const text = `Ti invito al mio tavolo di Texas Hold'em su Poker tra Amici (SOCIALPOKER).\nCodice del tavolo: ${S.code}\nDa iPhone o dal browser apri: ${serverUrl()}/?t=${S.code}`;
+    if (navigator.share) navigator.share({ title: 'Poker tra Amici', text }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invito copiato: incollalo su WhatsApp'));
+    else toast('Codice: ' + S.code);
+  }
+  $('inviteBtn').addEventListener('click', invite);
+  $('menuInvite').addEventListener('click', invite);
+  $('menuLook').addEventListener('click', openLook);
+  $('menuBtn').addEventListener('click', () => {
+    openSheet('menu');
+    $('resetRankBtn').hidden = !(hasPerm('resetRanking') && !$('liveBoard').hidden);
+  });
+  function sitDown() {
+    socket.emit('sit', null, res => { if (res && res.ok) { toast('Sei di nuovo al tavolo'); Sfx.join(); } else toast((res && res.error) || 'Non puoi sederti adesso'); });
+    closeSheets();
+  }
+  $('sitDownBtn').addEventListener('click', sitDown);
+  // permessi temporanei dell'organizzatore
+  const PERM_LABELS = { start: 'Inizia la partita', newGame: 'Nuova partita', kick: 'Allontana giocatori', closeTable: 'Chiudi il tavolo', resetRanking: 'Azzera la classifica generale', look: 'Aspetto del tavolo per tutti' };
+  let depDraft = null;          // scelte in corso nel menu (per non perderle a ogni aggiornamento)
+  function renderDeputy() {
+    const box = $('deputyBox'); box.hidden = !S.host;
+    if (!S.host) return;
+    const others = [...new Set(S.seats.filter((p, i) => p && i !== S.you).map(p => p.name)
+      .concat((S.spectators || []).map(x => x.name).filter(n => n !== S.myName)))];
+    const cur = S.deputy;
+    $('deputyNow').textContent = cur ? `Ora: ${cur.name} — ${cur.perms.map(k => PERM_LABELS[k]).join(', ')}` : 'Nessun vice al momento.';
+    $('deputyRevoke').hidden = !cur;
+    if (!depDraft) depDraft = { name: cur ? cur.name : '', perms: new Set(cur ? cur.perms : []) };
+    const sel = $('deputyName'); const keep = depDraft.name;
+    if (document.activeElement === sel) return;          // non disturbare mentre si sceglie
+    sel.innerHTML = '<option value="">— scegli un giocatore —</option>';
+    others.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    sel.value = others.includes(keep) ? keep : '';
+    const pl = $('deputyPerms'); pl.innerHTML = '';
+    Object.entries(PERM_LABELS).forEach(([k, l]) => {
+      const lab = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox';
+      cb.checked = depDraft.perms.has(k);
+      cb.onchange = () => { cb.checked ? depDraft.perms.add(k) : depDraft.perms.delete(k); };
+      lab.append(cb, document.createTextNode(' ' + l)); pl.appendChild(lab);
+    });
+  }
+  $('deputyName').addEventListener('change', e => { depDraft = depDraft || { perms: new Set() }; depDraft.name = e.target.value; });
+  $('deputyGrant').addEventListener('click', () => {
+    if (!depDraft || !depDraft.name) return toast('Scegli prima il giocatore');
+    if (!depDraft.perms.size) return toast('Scegli almeno una funzione');
+    socket.emit('deputy', { name: depDraft.name, perms: [...depDraft.perms] }, res => {
+      toast(res && res.ok ? `Permessi dati a ${depDraft.name}` : (res && res.error) || 'Operazione non riuscita'); depDraft = null;
+    });
+  });
+  $('deputyRevoke').addEventListener('click', () => {
+    socket.emit('deputy', { name: '' }, res => { toast(res && res.ok ? 'Permessi tolti' : (res && res.error) || 'Operazione non riuscita'); depDraft = null; });
+  });
+  function renderMenu() {
+    const ol = $('tableBoard'); ol.innerHTML = '';
+    S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
+      .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'rientri' : 'rientro'}` : ''), p.avatar)));
+    if (S.spectators && S.spectators.length) {
+      const li = document.createElement('li'); li.className = 'empty';
+      li.innerHTML = '<span class="spect">👀 Spettatori: <b></b></span>';
+      li.querySelector('b').textContent = S.spectators.map(x => x.name + (x.host ? ' ★' : '')).join(', ');
+      ol.appendChild(li);
+    }
+    const me = S.you >= 0 ? S.seats[S.you] : null;
+    $('rebuyBtn').disabled = !me || me.stack > 0 || (S.blinds && !S.blinds.rebuyOpen);
+    $('rebuyBtn').textContent = S.blinds && S.blinds.rebuy ? `Rientra con ${fmt(S.blinds.rebuyAmount)} fiches (fino ai bui ${fmt(S.blinds.rebuyBB / 2)}/${fmt(S.blinds.rebuyBB)})` : 'Rientri non ammessi';
+    const P = S.perms || [];
+    $('hostBox').hidden = !P.length;
+    $('hostTitle').textContent = S.host ? 'Solo per l\'organizzatore' + (S.you < 0 ? ' (anche da spettatore)' : '') : 'Permessi avuti dall\'organizzatore';
+    $('newGameBtn').hidden = !P.includes('newGame');
+    $('closeTableBtn').hidden = !P.includes('closeTable');
+    $('kickWrap').hidden = !P.includes('kick');
+    $('standBtn').hidden = !me;
+    $('sitDownBtn').hidden = !S.canSit;
+    $('sitBtn').hidden = !me;
+    $('rebuyBtn').hidden = !me;
+    renderDeputy();
+    $('newGameBtn').disabled = !!(S.blinds && S.blinds.pendingReset);
+    $('sitBtn').textContent = me && me.sitOut ? 'Torna a giocare' : 'Sit-out (salta le prossime mani)';
+    const kl = $('kickList'); kl.innerHTML = '';
+    if (P.includes('kick')) {
+      const people = S.seats.filter((p, i) => p && i !== S.you && !p.host).map(p => ({ name: p.name, avatar: p.avatar }))
+        .concat((S.spectators || []).filter(x => x.name !== S.myName && !x.host))
+        .filter((x, i, a) => a.findIndex(y => y.name === x.name) === i);       // chi si è appena alzato non compare due volte
+      people.forEach(x => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.append(avImg(x.avatar), document.createTextNode('✕ ' + x.name));
+        b.onclick = () => {
+          if (!confirm(`Allontanare ${x.name} dal tavolo? Non potrà rientrare in questo tavolo.`)) return;
+          socket.emit('kick', x.name, res => toast(res && res.ok ? `${x.name} è stato allontanato` : (res && res.error) || 'Operazione non riuscita'));
+        };
+        kl.appendChild(b);
+      });
+      if (!people.length) kl.innerHTML = '<span class="hint">Nessun altro al tavolo.</span>';
+    }
+    $('sitBtn').disabled = !me || me.stack === 0;
+  }
+  $('rebuyBtn').addEventListener('click', () => { socket.emit('rebuy'); closeSheets(); });
+  $('resetRankBtn').addEventListener('click', () => {
+    if (!confirm('Azzerare la classifica generale? Saldo, mani e serate di tutti tornano a zero (nomi e avatar restano). Una copia della classifica attuale viene salvata.')) return;
+    socket.emit('resetRanking', null, res => toast(res && res.ok ? 'Classifica azzerata' : (res && res.error) || 'Operazione non riuscita'));
+  });
+  $('newGameBtn').addEventListener('click', () => {
+    if (!confirm('Iniziare una nuova partita? Le fiches di tutti tornano a quelle iniziali e i bui ripartono dal primo livello. I giocatori restano seduti.')) return;
+    socket.emit('newGame'); closeSheets();
+  });
+  $('closeTableBtn').addEventListener('click', () => {
+    if (!confirm('Chiudere il tavolo? La serata finisce per tutti e ognuno torna alla schermata iniziale.')) return;
+    socket.emit('closeTable');
+  });
+  $('sitBtn').addEventListener('click', () => { const me = S.seats[S.you]; socket.emit('sitout', !(me && me.sitOut)); closeSheets(); });
+  // alzarsi: si resta a guardare (le fiches restano da parte se si torna a sedersi)
+  $('standBtn').addEventListener('click', () => {
+    if (!confirm('Lasci il tuo posto e resti a guardare la partita? Le tue fiches restano da parte: potrai tornare a sederti.')) return;
+    socket.emit('leave', { exit: false }); closeSheets();
+  });
+  // uscire: si torna alla schermata iniziale, ma si può rientrare a guardare quando si vuole
+  $('leaveBtn').addEventListener('click', () => {
+    const seated = S && S.you >= 0;
+    if (!confirm((seated ? 'Lasci il tuo posto ed esci dal tavolo. ' : 'Esci dal tavolo. ') + 'Potrai rientrare a guardare quando vuoi dalla schermata iniziale (anche dopo aver chiuso il browser).')) return;
+    socket.emit('leave', { exit: true }); roomCode = ''; store.del('pta_room'); S = null; showHome();
+  });
+
+  // ---------- chat in basso a sinistra ----------
+  const bubbles = new Map();
+  const chatOpen = () => !$('chatPanel').hidden;
+  function openChat() {
+    $('chatPanel').hidden = false; $('chatTicker').innerHTML = ''; unread = 0; $('unread').hidden = true;
+    const l = $('chatList'); l.scrollTop = l.scrollHeight;
+  }
+  function closeChat() { $('chatPanel').hidden = true; $('chatInput').blur(); }
+  $('chatBtn').addEventListener('click', () => chatOpen() ? closeChat() : openChat());
+  $('chatClose').addEventListener('click', closeChat);
+  function addChat(m, isLive) {
+    const li = document.createElement('li');
+    if (m.sys) { li.className = 'sys'; li.textContent = m.text; }
+    else { const b = document.createElement('b'); b.textContent = m.name; li.append(avImg(m.avatar || 1, 'xs'), b, document.createTextNode(m.text)); }
+    const list = $('chatList'); list.appendChild(li); list.scrollTop = list.scrollHeight;
+    if (!isLive || m.sys) return;
+    bubbles.set(m.name, { text: m.text, until: Date.now() + 4500 });
+    showBubble(m.name, m.text, Date.now() + 4500);
+    const mine = S && S.you >= 0 && S.seats[S.you] && S.seats[S.you].name === m.name;
+    if (!mine) Sfx.chat();
+    if (!chatOpen()) {
+      if (!mine) { unread++; $('unread').textContent = unread > 9 ? '9+' : unread; $('unread').hidden = false; }
+      // anteprima in basso a sinistra, sparisce da sola
+      const t = document.createElement('li');
+      const b = document.createElement('b'); b.textContent = m.name;
+      t.append(avImg(m.avatar || 1, 'xs'), b, document.createTextNode(' ' + m.text));
+      const tk = $('chatTicker'); tk.appendChild(t);
+      while (tk.children.length > 3) tk.firstChild.remove();
+      setTimeout(() => t.remove(), 5600);
+    }
+  }
+  function showBubble(name, text, until) {
+    if (!S || Date.now() > until) { bubbles.delete(name); return; }
+    const i = S.seats.findIndex(p => p && p.name === name);
+    const seat = document.querySelector(`.seat[data-seat="${i}"]`);
+    if (!seat) return;
+    seat.querySelectorAll('.bubble').forEach(e => e.remove());
+    const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
+    seat.appendChild(b);
+    setTimeout(() => b.remove(), until - Date.now());
+  }
+  // dopo l'invio la chat si richiude da sola
+  const sendChat = t => { t = t.trim(); if (!t) return; socket.emit('chat', t); setTimeout(closeChat, 250); };
+  $('chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('chatInput').value); $('chatInput').value = ''; });
+  // frasi rapide (le prime cinque sono quelle del coro)
+  const PHRASES = [
+    'BOIA CHE CULO', "POPÒ DI BUOROTTO", "POPÒ DI PRETE", "CHIAMATELI 'ULI", "O DOVE VAI A CAA?",
+    "MA COSA CI SEI VENUTO A FA'?", "C'HO DA ACCENDE IR BOLLITORE", 'ORA ENTRO IN UN GINEPRAIO', 'MARIOOO BUTTA', 'ORA STAI SUL RAMO?',
+    'DEVI SCENDE DAL RAMO', 'O PIANGI!!', "PREGA DELL'ALTRO", "ORA TI CAA L'ORSO", 'E PUPPERESTI UN PELO',
+    'Bella mano! 👏', 'Dai, muoviti 😄', 'Che fortuna…', 'Ciao a tutti 👋', 'Il coro canta! 🎶', 'Ultima mano e vado',
+    'Tutto dentro! 🔥', 'Pago per vedere 👀', 'Bluffi, eh? 🤨', 'Fortunello! 🍀', 'Così non vale!',
+    'Che sfortuna…', 'Mi hai fregato!', 'Bravo! 👏', 'Torno subito', 'Sto pensando… 🤔', 'Ehi, ci sei? 😴',
+    'Ancora tu?!', 'Buona fortuna 🍀', 'Chi perde paga la cena 🍝', 'Offro io il caffè ☕', 'Grazie e arrivederci 👋',
+  ];
+  PHRASES.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; $('quick').appendChild(b); });
+  document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => sendChat(b.textContent)));
+
+  // ---------- oggetti da lanciare agli avversari (tocca un giocatore al tavolo) ----------
+  const THROWS = [
+    ['bomba', '💣', '#ff7a1a'], ['mitra', '🔫', '#ffd54a'], ['dinamite', '🧨', '#e0261b'], ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
+    ['cacca', '💩', '#6b4423'], ['scarpa', '👟', '#9aa7b5'], ['pugno', '🥊', '#e8e8e8'], ['pizza', '🍕', '#e07a2e'],
+    ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
+  ];
+  const throwInfo = Object.fromEntries(THROWS.map(([k, e, c]) => [k, { e, c }]));
+  function closeThrowMenu() { $('throwMenu').hidden = true; }
+  function openThrowMenu(seatEl, i) {
+    const target = S && S.seats[i]; if (!target) return;
+    const m = $('throwMenu'); m.innerHTML = '';
+    const h = document.createElement('div'); h.className = 'tm-head'; h.textContent = 'Lancia a ' + target.name;
+    const grid = document.createElement('div'); grid.className = 'tm-grid';
+    THROWS.forEach(([k, e]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', k);
+      b.addEventListener('click', ev => { ev.stopPropagation(); socket.emit('throw', { to: i, item: k }); closeThrowMenu(); });
+      grid.appendChild(b);
+    });
+    m.append(h, grid); m.hidden = false;
+    const r = seatEl.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    let x = r.left + r.width / 2 - mw / 2, y = r.top - mh - 8;
+    if (y < 8) y = r.bottom + 8;
+    m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, x)) + 'px';
+    m.style.top = Math.max(8, Math.min(innerHeight - mh - 8, y)) + 'px';
+    Sfx.click();
+  }
+  $('seats').addEventListener('click', e => {
+    const el = e.target.closest('.seat'); if (!el || !S || S.you < 0) return;
+    const i = +el.dataset.seat;
+    if (i === S.you || !S.seats[i]) return;
+    e.stopPropagation(); openThrowMenu(el, i);
+  });
+  document.addEventListener('click', e => { if (!$('throwMenu').hidden && !e.target.closest('#throwMenu')) closeThrowMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeThrowMenu(); });
+
+  // ---- effetti speciali dei lanci (come su PokerStars) ----
+  // word: scritta a fumetto · sound: suono · bits: schizzi del colpo · icons: simboli che schizzano · stain: macchia sul viso che cola
+  // stuck: l'oggetto resta appiccicato · hit: forza del colpo (l'avatar trema) · explode: esplosione · fuse: miccia accesa prima di scoppiare · gun: raffica
+  const FX = {
+    bomba:     { word: 'BOOM!',   sound: 'boom', bits: ['#ffb300', '#ff5a1f', '#3a3a3a', '#ffd54a'], stain: true, stainColor: '#262626', stuckEmoji: '💫', hit: 3, explode: 1, icons: ['💨', '⭐'] },
+    dinamite:  { word: 'KABOOM!', sound: 'boom', bits: ['#ff3b1f', '#ffd54a', '#7a1f10', '#ffffff'], stain: true, stainColor: '#2a1a14', stuckEmoji: '💫', hit: 3, explode: 2, fuse: true, icons: ['💥', '💨'] },
+    mitra:     { word: 'RATATATA!', sound: 'gun', bits: ['#ffd54a', '#ffffff'], hit: 2, gun: true },
+    pomodoro:  { word: 'SPLAT!', sound: 'wet',    bits: ['#d6322a', '#b3201a', '#ff6b5e'], stain: true, stuck: true,  hit: 1 },
+    uovo:      { word: 'CRACK!', sound: 'wet',    bits: ['#ffffff', '#f4c542', '#fff3b0'], stain: true, stuck: true,  hit: 1 },
+    torta:     { word: 'SPLAT!', sound: 'wet',    bits: ['#fff1d8', '#ffc1d6', '#ffffff'], stain: true, stuck: true,  hit: 1, icons: ['🍒'] },
+    banana:    { word: 'PLOP!',  sound: 'plop',   bits: ['#f6d84c', '#e0b82a'],            stain: false, stuck: true, hit: 1, icons: ['💫'] },
+    cacca:     { word: 'PLOP!',  sound: 'plop',   bits: ['#6b4423', '#8a5a2e', '#4d2f17'], stain: true, stuck: true,  hit: 1, icons: ['🪰'] },
+    scarpa:    { word: 'BONK!',  sound: 'thud',   bits: ['#ffffff', '#ffd54a'],            stain: false, stuck: false, hit: 2, icons: ['⭐', '💫'] },
+    pugno:     { word: 'POW!',   sound: 'thud',   bits: ['#ffffff', '#ff5a3c', '#ffd54a'], stain: false, stuck: false, hit: 3, icons: ['⭐', '💥'] },
+    pizza:     { word: 'SPLAT!', sound: 'wet',    bits: ['#e07a2e', '#f2c14e', '#c0392b'], stain: true, stuck: true,  hit: 1 },
+    birra:     { word: 'SPLASH!', sound: 'splash', bits: ['#e0a526', '#fff3c4', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['🫧'] },
+    rosa:      { word: 'OH!',    sound: 'chime',  bits: ['#e0527a', '#ff8fb1'],            stain: false, stuck: true, hit: 0, icons: ['🌸', '💖'] },
+    bacio:     { word: 'MUAH!',  sound: 'kiss',   bits: ['#ff6fa5', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
+    spaghetti: { word: 'SPLAT!', sound: 'wet',    bits: ['#e8a33d', '#c0392b', '#f2d27a'], stain: true, stuck: true,  hit: 1 },
+  };
+  const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
+
+  // l'oggetto parte da chi lo lancia (che si vede bene: nome, anello e traiettoria) e colpisce l'altro giocatore con un effetto speciale
+  function onThrow({ from, to, item, fromName, toName }) {
+    const info = throwInfo[item], fx = FX[item]; if (!info || !fx) return;
+    const a = document.querySelector(`.seat[data-seat="${from}"] .ava`), b = document.querySelector(`.seat[data-seat="${to}"] .ava`);
+    addChat({ sys: true, text: `${fromName} lancia ${info.e} a ${toName}` }, false);
+    if (!a || !b) return;
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, x1 = rb.left + rb.width / 2, y1 = rb.top + rb.height / 2;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const R = (lo, hi) => lo + Math.random() * (hi - lo);
+    const put = (cls, x, y, txt) => { const d = document.createElement('div'); d.className = cls; if (txt) d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; document.body.appendChild(d); return d; };
+    const gone = (el, ms) => setTimeout(() => el.remove(), ms);
+    const size = rb.width;
+
+    const bits = (x, y, n, spread, cols) => {
+      for (let k = 0; k < n; k++) {
+        const bit = put('fx-bit', x, y), d = R(6, 14);
+        bit.style.width = bit.style.height = d + 'px'; bit.style.background = cols[k % cols.length];
+        const ang = (k / n) * Math.PI * 2 + R(-.3, .3), dist = R(spread * .5, spread), t = R(550, 950);
+        bit.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + 30}px)) scale(.4)`, opacity: 0 }],
+          { duration: t, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'forwards' });
+        gone(bit, t + 50);
+      }
+    };
+    const word = (txt, dy) => {
+      const w = put('fx-word', x1, y1 - size * (dy || .75), txt); w.style.setProperty('--c', info.c);
+      const wb = document.createElement('i'); wb.style.clipPath = STAR; w.prepend(wb);
+      w.animate([
+        { transform: 'translate(-50%,-50%) scale(0) rotate(-20deg)', opacity: 0 },
+        { transform: 'translate(-50%,-50%) scale(1.35) rotate(-8deg)', opacity: 1, offset: .25 },
+        { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)', opacity: 1, offset: .75 },
+        { transform: 'translate(-50%,-70%) scale(1.05) rotate(-6deg)', opacity: 0 },
+      ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+      gone(w, 1350);
+    };
+    const shake = (el, amp, ms) => { if (!el || !el.isConnected) return; const m = amp;
+      el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${-m}px,${m / 3}px) rotate(${-m}deg)` }, { transform: `translate(${m}px,${-m / 3}px) rotate(${m}deg)` },
+        { transform: `translate(${-m / 2}px,0) rotate(${-m / 2}deg)` }, { transform: 'translate(0,0) rotate(0)' }], { duration: ms, easing: 'ease-out' }); };
+    const hitYou = () => {
+      if (!(S && to === S.you)) return;
+      const hit = document.createElement('div'); hit.className = 'fx-hit'; hit.style.setProperty('--c', info.c); document.body.appendChild(hit); gone(hit, 700);
+      try { navigator.vibrate && navigator.vibrate(fx.hit > 1 ? [60, 40, 80] : 70); } catch {}
+    };
+
+    // 1) si vede chi sta lanciando: anello, nome e traiettoria tratteggiata fino al bersaglio
+    const ringAt = (x, y, w) => { const r = put('fx-ring', x, y); r.style.setProperty('--c', info.c); r.style.width = r.style.height = w + 'px'; gone(r, 650); };
+    const who = put('fx-who', x0, y0 - ra.height * .95, `${fromName} ${info.e}`); who.style.setProperty('--c', info.c);
+    who.animate([{ opacity: 0, transform: 'translate(-50%,0) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-8px) scale(1)', offset: .15 },
+      { opacity: 1, transform: 'translate(-50%,-8px) scale(1)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,-18px) scale(1)' }], { duration: 1700, fill: 'forwards' });
+    gone(who, 1750);
+    const dist = Math.hypot(x1 - x0, y1 - y0), H = fx.gun ? 0 : Math.min(150, dist * .35 + 40);
+    if (!still) {
+      ringAt(x0, y0, ra.width);
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'fx-traj');
+      const d = `M${x0},${y0} Q${(x0 + x1) / 2},${(y0 + y1) / 2 - 2 * H} ${x1},${y1}`;
+      svg.innerHTML = `<path class="glow" d="${d}" stroke="${info.c}"/><path class="dots" d="${d}" stroke="#fff"/>`;
+      document.body.appendChild(svg);
+      const aim = put('fx-aim', x1, y1); aim.style.setProperty('--c', info.c); aim.style.width = aim.style.height = size * 1.1 + 'px';
+      gone(svg, 2300); gone(aim, 2300);
+    }
+
+    // 2) impatto comune: onda, schizzi, scritta, colpo all'avatar, macchia che cola
+    const impact = () => {
+      Sfx.impact(fx.sound);
+      ringAt(x1, y1, size);
+      bits(x1, y1, 16, size * 1.7, fx.bits);
+      (fx.icons || []).forEach((ic, k) => {
+        for (let j = 0; j < 3; j++) {
+          const e = put('fx-icon', x1, y1, ic), ang = R(0, Math.PI * 2), dd = R(size * .6, size * 1.5), t = R(900, 1500);
+          e.animate([{ transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${Math.cos(ang) * dd}px), calc(-50% + ${Math.sin(ang) * dd - 30}px)) scale(1.2) rotate(${R(-90, 90)}deg)`, opacity: 0 }],
+            { duration: t, easing: 'ease-out', fill: 'forwards', delay: j * 90 + k * 60 });
+          gone(e, t + 400);
+        }
+      });
+      word(fx.word);
+      if (fx.hit) shake(b, fx.hit * 7, 150 + fx.hit * 130);
+      if (fx.stain || fx.stuck) {
+        const st = put('fx-stain', x1, y1); st.style.setProperty('--c', fx.stainColor || fx.bits[0]); st.style.width = st.style.height = size + 'px';
+        if (fx.stain) { st.innerHTML = '<i class="blob"></i><i class="drip d1"></i><i class="drip d2"></i><i class="drip d3"></i>'; st.querySelector('.blob').style.setProperty('--c2', fx.stainColor ? '#4a4a4a' : (fx.bits[1] || fx.bits[0])); }
+        if (fx.stuck || fx.stuckEmoji) { const sk = document.createElement('span'); sk.className = 'stuck'; sk.textContent = fx.stuckEmoji || info.e; st.appendChild(sk); }
+        gone(st, 5200);
+      }
+      hitYou();
+    };
+
+    // 3) esplosione (bomba e dinamite): palla di fuoco, lampo, fumo e tutto il tavolo che trema
+    const explode = () => {
+      const big = fx.explode === 2, fb = put('fx-fireball', x1, y1); fb.style.width = fb.style.height = size * (big ? 3.4 : 2.8) + 'px';
+      fb.animate([{ transform: 'translate(-50%,-50%) scale(.15)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: .95, offset: .35 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 0 }],
+        { duration: 650, easing: 'ease-out', fill: 'forwards' });
+      gone(fb, 700);
+      const fl = document.createElement('div'); fl.className = 'fx-flash'; document.body.appendChild(fl); gone(fl, 450);
+      ringAt(x1, y1, size * 1.4); setTimeout(() => ringAt(x1, y1, size * 2), 120);
+      for (let k = 0; k < (big ? 7 : 5); k++) {
+        const sm = put('fx-icon smoke', x1 + R(-size * .5, size * .5), y1 + R(-size * .3, size * .3), '💨'), t = R(1000, 1700);
+        sm.animate([{ transform: 'translate(-50%,-50%) scale(.5)', opacity: .9 }, { transform: `translate(calc(-50% + ${R(-40, 40)}px), calc(-50% - ${R(50, 110)}px)) scale(${R(1.4, 2.4)})`, opacity: 0 }], { duration: t, easing: 'ease-out', fill: 'forwards', delay: k * 50 });
+        gone(sm, t + 400);
+      }
+      bits(x1, y1, big ? 30 : 22, size * 2.4, fx.bits);
+      const g = $('game'); if (g) g.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,5px)' }, { transform: 'translate(8px,-6px)' }, { transform: 'translate(-6px,-3px)' }, { transform: 'translate(4px,3px)' }, { transform: 'translate(0,0)' }], { duration: big ? 520 : 420, easing: 'ease-out' });
+    };
+
+    // 4) mitra: raffica di proiettili in linea retta, con i buchi che restano sul viso
+    const shoot = () => {
+      const ang = Math.atan2(y1 - y0, x1 - x0), ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+      const gx = x0 + ux * ra.width * .8, gy = y0 + uy * ra.width * .8;
+      const gun = put('fx-gun', gx, gy, '🔫'); gone(gun, 1500);
+      gun.animate([{ transform: 'translate(-50%,-50%) scale(.3)' }, { transform: 'translate(-50%,-50%) scale(1.2)', offset: .15 }, { transform: 'translate(-50%,-50%) scale(1)', offset: .85 }, { transform: 'translate(-50%,-50%) scale(.2)' }], { duration: 1500 });
+      Sfx.impact('gun');
+      const st = put('fx-stain', x1, y1); st.style.width = st.style.height = size + 'px'; gone(st, 5600);
+      const N = 14;
+      for (let k = 0; k < N; k++) setTimeout(() => {
+        const fl = put('fx-muzzle', gx, gy); gone(fl, 120);
+        const off = R(-size * .32, size * .32), tx = x1 + nx * off, ty = y1 + ny * off;
+        const tr = put('fx-tracer', gx, gy); tr.style.setProperty('--a', ang + 'rad');
+        const an = tr.animate([{ transform: `translate(-50%,-50%) rotate(${ang}rad)`, opacity: 1 }, { transform: `translate(calc(-50% + ${tx - gx}px), calc(-50% + ${ty - gy}px)) rotate(${ang}rad)`, opacity: 1 }],
+          { duration: 170, easing: 'ease-in', fill: 'forwards' });
+        an.onfinish = () => {
+          tr.remove(); bits(tx, ty, 4, size * .6, fx.bits); shake(b, 3, 90);
+          if (k < 9) { const h = document.createElement('i'); h.className = 'hole'; h.style.left = (50 + (off / size) * 100) + '%'; h.style.top = (50 + R(-32, 32)) + '%'; st.appendChild(h); }
+        };
+      }, k * 70);
+      setTimeout(() => { word(fx.word, .85); hitYou(); }, 320);
+    };
+
+    if (still) { if (fx.explode) { Sfx.impact(fx.sound); } return impact(); }
+    if (fx.gun) return shoot();
+    Sfx.whoosh();
+    // chi lancia fa un piccolo scatto
+    a.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    // traiettoria ad arco: l'oggetto si ingrandisce a metà volo (come se venisse verso di te) e gira su se stesso
+    const dur = Math.min(950, 520 + dist * .45);
+    const spin = (Math.random() < .5 ? -1 : 1) * R(540, 900), STEPS = 14;
+    const path = alpha => Array.from({ length: STEPS + 1 }, (_, k) => {
+      const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = .7 + 1.1 * Math.sin(Math.PI * t) ** 2;
+      return { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sc}) rotate(${spin * t}deg)`, opacity: alpha };
+    });
+    let last = null;
+    [3, 2, 1, 0].forEach(k => {                    // scia: tre copie sbiadite che inseguono l'oggetto
+      const f = put(k ? 'flyer ghost' : 'flyer', x0, y0, info.e);
+      const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
+      an.onfinish = () => f.remove();
+      if (!k) last = an;
+    });
+    last.onfinish = () => {
+      document.querySelectorAll('.flyer').forEach(f => f.remove());
+      if (fx.fuse) {                                // dinamite: resta attaccata con la miccia che sfrigola, poi scoppia
+        Sfx.fuse();
+        const stk = put('fx-stick', x1, y1, info.e); gone(stk, 1000);
+        const sp = document.createElement('span'); sp.textContent = '✨'; stk.appendChild(sp);
+        stk.animate([{ transform: 'translate(-50%,-50%) scale(1.5) rotate(-15deg)' }, { transform: 'translate(-50%,-50%) scale(1.2) rotate(10deg)', offset: .3 }, { transform: 'translate(-50%,-50%) scale(1.35) rotate(-8deg)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1.5) rotate(6deg)' }], { duration: 900 });
+        setTimeout(() => { explode(); impact(); }, 900);
+      } else { if (fx.explode) explode(); impact(); }
+    };
+  }
+
+  // ---- chipleader del momento (si aggiorna a ogni mano, non durante la mano) ----
+  let leaderCache = -1, leaderHand = -1;
+  function leaderSeat() {
+    if (!S || !S.started || !S.handNo) { leaderCache = -1; return -1; }
+    if (S.phase === 'waiting' || S.phase === 'showdown' || leaderHand !== S.handNo) {
+      leaderHand = S.handNo;
+      const alive = S.seats.map((p, i) => (p && p.stack + (p.bet || 0) > 0 ? { i, v: p.stack + (p.bet || 0) } : null)).filter(Boolean);
+      leaderCache = -1;
+      if (alive.length >= 2) { const mx = Math.max(...alive.map(a => a.v)), top = alive.filter(a => a.v === mx); if (top.length === 1) leaderCache = top[0].i; }
+    }
+    return leaderCache >= 0 && S.seats[leaderCache] ? leaderCache : -1;
+  }
+
+  // ---- particelle: pioggia di soldi e carte, coriandoli, stelle filanti, fuochi d'artificio ----
+  const fxc = $('fxCanvas'), cx2 = fxc.getContext('2d');
+  let parts = [], spawners = [], raf = 0, lastT = 0;
+  const MONEY = ['💵', '💰', '🪙', '💶', '🃏', '♠️', '♥️', '♦️', '♣️'];
+  const COLS = ['#ffd54a', '#ff4d6d', '#4dd2ff', '#7dff6b', '#c77dff', '#ff9f1c', '#ffffff'];
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo), pick = a => a[Math.floor(Math.random() * a.length)];
+  function fxSize() { const d = Math.min(2, devicePixelRatio || 1); fxc.width = innerWidth * d; fxc.height = innerHeight * d; cx2.setTransform(d, 0, 0, d, 0, 0); }
+  window.addEventListener('resize', () => { if (raf) fxSize(); });
+  const spawn = {
+    money: () => parts.push({ k: 'emoji', t: pick(MONEY), x: rnd(0, innerWidth), y: -30, vx: rnd(-25, 25), vy: rnd(150, 270), s: rnd(18, 32), a: rnd(0, 6.3), va: rnd(-3, 3), ph: rnd(0, 6.3) }),
+    confetti: () => parts.push({ k: 'conf', c: pick(COLS), x: rnd(0, innerWidth), y: -10, vx: rnd(-30, 30), vy: rnd(90, 210), w: rnd(6, 11), a: rnd(0, 6.3), va: rnd(-8, 8), ph: rnd(0, 6.3) }),
+    streamer: () => parts.push({ k: 'stream', c: pick(COLS), x: rnd(0, innerWidth), y: -20, vy: rnd(70, 140), len: rnd(90, 170), ph: rnd(0, 6.3), amp: rnd(8, 18) }),
+    rocket: () => parts.push({ k: 'rocket', x: rnd(innerWidth * .12, innerWidth * .88), y: innerHeight + 10, vx: rnd(-40, 40), vy: -rnd(480, 680), ty: rnd(innerHeight * .12, innerHeight * .45), c: pick(COLS) }),
+    star: () => { const l = Math.random() < .5; parts.push({ k: 'shoot', x: l ? rnd(-40, innerWidth * .4) : rnd(innerWidth * .6, innerWidth + 40), y: rnd(-20, innerHeight * .35), vx: (l ? 1 : -1) * rnd(380, 560), vy: rnd(180, 300), life: rnd(.9, 1.4), age: 0 }); },
+  };
+  function explodeRocket(r) {
+    Sfx.firework();
+    const n = 64, col2 = pick(COLS), sp = rnd(120, 300);
+    for (let i = 0; i < n; i++) { const an = (i / n) * Math.PI * 2, v = sp * rnd(.55, 1); parts.push({ k: 'spark', x: r.x, y: r.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, c: i % 3 ? r.c : col2, life: rnd(1.1, 1.9), age: 0 }); }
+  }
+  function fxLoop(now) {
+    const dt = Math.min(.05, (now - lastT) / 1000 || .016); lastT = now;
+    cx2.clearRect(0, 0, innerWidth, innerHeight);
+    spawners = spawners.filter(sp => { sp.left -= dt; if (sp.left <= 0) return false; sp.acc += dt; while (sp.acc >= sp.every) { sp.acc -= sp.every; sp.fn(); } return true; });
+    const keep = [];
+    for (const q of parts) {
+      let alive = true;
+      if (q.k === 'emoji') { q.ph += dt * 2; q.x += (q.vx + Math.sin(q.ph) * 30) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 40;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.font = q.s + 'px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText(q.t, 0, 0); cx2.restore(); }
+      else if (q.k === 'conf') { q.ph += dt * 3; q.x += (q.vx + Math.sin(q.ph) * 40) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 20;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.scale(1, Math.cos(q.a * 2)); cx2.fillStyle = q.c; cx2.fillRect(-q.w / 2, -q.w / 4, q.w, q.w / 2); cx2.restore(); }
+      else if (q.k === 'stream') { q.y += q.vy * dt; q.ph += dt * 4; alive = q.y - q.len < innerHeight;
+        cx2.save(); cx2.strokeStyle = q.c; cx2.lineWidth = 4; cx2.lineCap = 'round'; cx2.beginPath();
+        for (let i = 0; i <= q.len; i += 6) { const x = q.x + Math.sin(q.ph + i * .06) * q.amp, y = q.y - i; i ? cx2.lineTo(x, y) : cx2.moveTo(x, y); }
+        cx2.stroke(); cx2.restore(); }
+      else if (q.k === 'rocket') { q.x += q.vx * dt; q.y += q.vy * dt; q.vy *= .985;
+        cx2.save(); cx2.fillStyle = '#fff'; cx2.shadowColor = q.c; cx2.shadowBlur = 10; cx2.beginPath(); cx2.arc(q.x, q.y, 2.6, 0, 7); cx2.fill(); cx2.restore();
+        if (q.y <= q.ty || q.vy > -70) { explodeRocket(q); alive = false; } }
+      else if (q.k === 'spark') { q.age += dt; q.vy += 140 * dt; q.vx *= .985; q.vy *= .985; q.x += q.vx * dt; q.y += q.vy * dt; alive = q.age < q.life;
+        cx2.save(); cx2.globalCompositeOperation = 'lighter'; cx2.globalAlpha = Math.max(0, 1 - q.age / q.life); cx2.fillStyle = q.c; cx2.beginPath(); cx2.arc(q.x, q.y, 2.6, 0, 7); cx2.fill(); cx2.restore(); }
+      else if (q.k === 'shoot') { q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; alive = q.age < q.life;
+        const tx = q.x - q.vx * .12, ty = q.y - q.vy * .12, gr = cx2.createLinearGradient(tx, ty, q.x, q.y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,240,170,.95)');
+        cx2.save(); cx2.strokeStyle = gr; cx2.lineWidth = 3; cx2.lineCap = 'round'; cx2.beginPath(); cx2.moveTo(tx, ty); cx2.lineTo(q.x, q.y); cx2.stroke();
+        cx2.font = '20px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText('⭐', q.x, q.y); cx2.restore(); }
+      if (alive) keep.push(q);
+    }
+    parts = keep;
+    if (parts.length || spawners.length) raf = requestAnimationFrame(fxLoop);
+    else { raf = 0; cx2.clearRect(0, 0, innerWidth, innerHeight); fxc.hidden = true; }
+  }
+  function fxStart() { if (raf) return; fxc.hidden = false; fxSize(); lastT = performance.now(); raf = requestAnimationFrame(fxLoop); }
+  const every = (fn, per, sec) => { spawners.push({ fn, every: per, left: sec, acc: 0 }); fxStart(); };
+  const moneyRain = sec => every(spawn.money, .055, sec);                   // soldi e carte che piovono
+  function celebrate(sec) {                                                  // fuochi, soldi, coriandoli e stelle filanti
+    every(spawn.rocket, .42, sec); every(spawn.money, .1, sec); every(spawn.confetti, .018, sec); every(spawn.streamer, .22, sec); every(spawn.star, 1.1, sec);
+  }
+
+  // ---- tavolo dei finalisti (restano 2 giocatori) e premiazione del vincitore ----
+  let finalOn = false, champKey = '', champTimer = 0;
+  function closeChamp() { $('champ').hidden = true; clearTimeout(champTimer); spawners = []; $('spots').hidden = !(S && S.final && !S.champion); }
+  $('champ').addEventListener('click', closeChamp);
+  function endgameFx(first) {
+    const final = !!(S && S.final), ch = S && S.champion ? S.champion : null;
+    $('finalBanner').hidden = !(final && !ch);
+    if (!ch && !$('champ').hidden) closeChamp();
+    $('spots').hidden = !(final || ch);                                     // riflettori sul tavolo fino alla fine della partita
+    if (final && !finalOn) { finalOn = true; if (!first) { Sfx.gong(); moneyRain(10); } }
+    else if (!final) finalOn = false;
+    const key = ch ? S.code + '|' + ch.name + '|' + S.handNo : '';
+    if (ch && champKey !== key) {
+      champKey = key;
+      if (!first) {
+        $('champName').textContent = ch.name.toUpperCase(); $('champ').hidden = false; Sfx.fanfare(); celebrate(16);
+        clearTimeout(champTimer); champTimer = setTimeout(closeChamp, 22000);
+      }
+    } else if (!ch) champKey = '';
+  }
+
+  document.querySelectorAll('.emoji button').forEach(b => b.addEventListener('click', () => { $('chatInput').value += b.textContent; $('chatInput').focus(); }));
+
+  // ---------- varie ----------
+  let toastT;
+  function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+  renderBack();
+  if (roomCode) { $('home').hidden = true; $('game').hidden = false; }
+  connect();
+})();
