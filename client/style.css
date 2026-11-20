@@ -676,3 +676,56 @@ body { background-attachment: fixed; }
 @keyframes champ-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(-6deg); } to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); } }
 @keyframes champ-pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .l-halo, .l-ang, .l-ribbon, .seat-throw, .spots .beam, .final-banner, .champ, .champ-name { animation: none; } }
+
+/* =====================================================================
+   ROYAL CASINO — nero, rosso e oro. Cambia solo l'aspetto: funzioni e posizioni restano quelle di prima.
+   ===================================================================== */
+:root { --brass: #d9b04a; --brass-hi: #ffe08a; --red: #d4202f; --red2: #8d0f1c; --ink: #14090c; --suit-red: #d4202f; --muted: #c9aeb2; --panel: rgba(14, 7, 9, .94); --line: rgba(255, 224, 138, .16); }
+body { background-color: #050203; }
+#home { background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(212,32,47,.32) 0%, transparent 70%); }
+.brand h1 { background: linear-gradient(180deg, #fff6d6, #ffe08a 45%, #d9a83a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 10px rgba(0,0,0,.55)); }
+.motto b { color: var(--brass-hi); }
+
+/* pulsanti: rosso lucido, oro e vetro scuro */
+.btn { border-radius: 14px; background: linear-gradient(180deg, #3a2a2f, #22171a); box-shadow: 0 3px 0 #0a0506, 0 8px 16px rgba(0,0,0,.35); }
+.btn.brass { background: linear-gradient(180deg, #f04456, #b3121f); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); box-shadow: 0 4px 0 #6a0a13, 0 10px 22px rgba(212,32,47,.4), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.ghost { background: rgba(0,0,0,.4); border: 1.5px solid rgba(255,224,138,.6); color: var(--brass-hi); box-shadow: none; }
+.btn.danger { border-color: #e0525c; color: #ff9aa2; }
+.btn.act-fold { background: linear-gradient(180deg, #4a3a3f, #272024); box-shadow: 0 3px 0 #0c0708, inset 0 1px 0 rgba(255,255,255,.18); }
+.btn.act-call { background: linear-gradient(180deg, #f04456, #b3121f); box-shadow: 0 3px 0 #6a0a13, 0 8px 18px rgba(212,32,47,.35), inset 0 1px 0 rgba(255,255,255,.3); }
+.btn.act-raise { background: linear-gradient(180deg, #ffe08a, #d9a83a); color: #2a1a05; text-shadow: none; box-shadow: 0 3px 0 #86601a, 0 8px 18px rgba(217,176,74,.3), inset 0 1px 0 rgba(255,255,255,.6); }
+.field input, .field select, input.full, .chat-form input { background: #0d0608; border-color: rgba(255,224,138,.28); }
+.field input:focus, input.full:focus { border-color: var(--brass-hi); }
+.icon-btn { background: rgba(10, 5, 7, .55); box-shadow: inset 0 0 0 1px rgba(255,224,138,.35); }
+
+/* tavolo: bordo nero lucido con filo rosso e oro, panno morbido */
+.table { background: radial-gradient(ellipse 100% 100% at 50% 20%, #2d2125 0%, #140c0f 48%, #050304 100%);
+  box-shadow: 0 0 0 3px #7f0f1a, 0 0 0 5px #15090c, 0 30px 70px rgba(0,0,0,.8), 0 0 70px rgba(212,32,47,.28), inset 0 3px 2px rgba(255,255,255,.2), inset 0 -10px 20px rgba(0,0,0,.7); }
+.felt { box-shadow: 0 0 0 4px #0b0507, 0 0 0 6px var(--brass), 0 0 0 8px #7f0f1a, inset 0 0 60px rgba(0,0,0,.5), inset 0 8px 30px rgba(0,0,0,.35); }
+.felt::after { border-color: rgba(255, 224, 138, .16); }
+#game::before { background: radial-gradient(ellipse 55% 45% at 50% 46%, rgba(255,214,150,.12), transparent 70%); }
+.topinfo { }
+.topinfo b { color: var(--brass-hi); }
+
+/* postazioni: targhetta nera lucida, avatar con anello oro */
+.plate { background: linear-gradient(180deg, rgba(40,20,26,.97), rgba(12,6,8,.97)); border: 1px solid rgba(255,224,138,.2); border-radius: 12px; box-shadow: 0 6px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08); }
+.ava img { border-color: #0d0608; box-shadow: 0 0 0 2px rgba(255,224,138,.55), 0 5px 12px rgba(0,0,0,.6); }
+.seat .st { color: var(--brass-hi); }
+
+/* carte: bianche lucide, quattro colori, seme grande in filigrana */
+.card { border-radius: 8px; background: linear-gradient(160deg, #ffffff 0%, #f7f2e9 58%, #e8dfd0 100%); font-weight: 800;
+  box-shadow: 0 6px 14px rgba(0,0,0,.5), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(0,0,0,.1); overflow: hidden; }
+.card::after { content: attr(data-s); position: absolute; right: 2px; bottom: -2px; font: 400 2.1em/1 var(--sans); opacity: .14; pointer-events: none; }
+.card.s-s { color: #1E293B; } .card.s-h { color: #D4202F; } .card.s-d { color: #2563EB; } .card.s-c { color: #15803D; }
+.card.back { background: radial-gradient(circle at 50% 50%, rgba(255,224,138,.55) 0 12%, transparent 13%), radial-gradient(circle at 50% 50%, transparent 0 24%, rgba(255,224,138,.3) 25% 27%, transparent 28%), repeating-linear-gradient(45deg, #8d0f1c 0 5px, #b3121f 5px 10px); border: 2.5px solid #fff; }
+.card.back::after { content: none; }
+.card.win { box-shadow: 0 0 0 2.5px var(--brass-hi), 0 0 16px rgba(255,224,138,.8); }
+
+/* pannelli e menu */
+.chat-panel { background: rgba(14, 7, 9, .96); border-color: rgba(255,224,138,.35); border-radius: 18px; }
+.chat-btn { background: linear-gradient(180deg, #f04456, #b3121f); }
+.sheet { background: #120a0c; border-color: #4a1a22; }
+.throw-menu { background: #150b0e; border-color: var(--brass-hi); border-radius: 18px; }
+.tm-grid button { background: #2b1a1f; }
+.tm-grid button:active { background: #4a2a30; }
+.swatch.on { border-color: var(--brass-hi); }
