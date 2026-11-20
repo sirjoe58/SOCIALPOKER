@@ -197,15 +197,14 @@ function applyLevel(room) {
 }
 
 // fasi finali della partita: "tavolo dei finalisti" (restano in 2) e vincitore (resta 1).
-// Valgono solo se la partita è iniziata con almeno 3 giocatori (finalisti) e nessuno può più entrare o ricomprare.
+// Il tavolo dei finalisti vale se la partita è iniziata con almeno 3 giocatori; il vincitore appare quando resta un solo giocatore con le fiches.
 function endgameInfo(room) {
   const t = room.table;
   if (!room.started) { room.peak = 0; return { final: false, champion: null }; }
   const alive = t.seats.filter(p => p && (p.stack > 0 || (t.inProgress() && p.allIn)));
   room.peak = Math.max(room.peak || 0, alive.length);
-  const closed = !rebuyOpen(room) && !regOpen(room);
-  const final = closed && room.peak >= 3 && alive.length === 2;
-  const champ = closed && room.peak >= 2 && alive.length === 1 && t.phase === 'waiting' ? alive[0] : null;
+  const final = room.peak >= 3 && alive.length === 2;
+  const champ = room.peak >= 2 && alive.length === 1 && t.phase === 'waiting' ? alive[0] : null;
   return { final, champion: champ ? { name: champ.name, avatar: champ.avatar || 1, stack: champ.stack } : null };
 }
 

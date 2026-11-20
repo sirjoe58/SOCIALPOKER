@@ -21,7 +21,7 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - chat in basso a sinistra che si richiude da sola dopo l'invio, con tante **frasi rapide** (comprese quelle del coro) ed emoji;
 - **oggetti da lanciare agli avversari**: tocca un giocatore seduto, oppure il pulsante 🎯 accanto a lui, e scegli: **bomba**, **mitra** (raffica di proiettili con i buchi sul viso), **dinamite** (miccia accesa e poi scoppia), pomodoro, uovo, torta, banana, spaghetti… Si vede chi lancia (nome, anello e traiettoria tratteggiata fino al bersaglio), l'oggetto vola fino a lui e colpisce con effetti speciali e suoni; solo tra giocatori seduti e al massimo un lancio ogni 1,5 secondi;
 - **chipleader**: chi ha più fiches in quel momento porta un'aureola con angioletti e lo striscione "CHIPLEADER" sopra la testa;
-- **tavolo dei finalisti**: quando restano 2 giocatori (se si era partiti in almeno 3 e nessuno può più entrare o ricomprare) compare la scritta sul tavolo, per 10 secondi piove denaro e carte, e i riflettori restano puntati fino alla fine;
+- **tavolo dei finalisti**: quando restano 2 giocatori (se si era partiti in almeno 3) compare la scritta sul tavolo, per 10 secondi piove denaro e carte, e i riflettori restano puntati fino alla fine;
 - **premiazione**: a fine partita fuochi d'artificio, pioggia di soldi, coriandoli e stelle filanti con il nome del vincitore in grande al centro (tocca per chiudere).
 
 ## Guide in PDF

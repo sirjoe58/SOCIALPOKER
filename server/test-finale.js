@@ -20,9 +20,9 @@ function bot(name) {
 const join = (b, code) => new Promise(r => b.s.emit('join', { code, name: b.name, token: b.token, avatar: 5 }, r));
 const create = (b, settings) => new Promise(r => b.s.emit('create', { name: b.name, token: b.token, avatar: 5, settings }, a => r(a.code)));
 
-(async () => {
+async function partita(label, settings) {
   const h = await bot('Sergio'), a = await bot('Marco'), c = await bot('Bruno');
-  const code = await create(h, { mode: 'fast', stack: 1000, bb: 20 });
+  const code = await create(h, settings);
   assert((await join(a, code)).ok && (await join(c, code)).ok);
   await sleep(200);
   assert.strictEqual(h.state.final, false, 'con 3 giocatori non è ancora il tavolo dei finalisti');
@@ -30,16 +30,20 @@ const create = (b, settings) => new Promise(r => b.s.emit('create', { name: b.na
   h.s.emit('start');
   const t0 = Date.now();
   while (!h.seenChamp && Date.now() - t0 < 90000) await sleep(200);
-  assert(h.seenFinal, 'è comparso il tavolo dei finalisti (restavano 2 giocatori)');
-  assert(h.seenChamp, 'a fine partita compare il vincitore');
-  assert(h.finalBeforeChamp, 'prima i finalisti, poi il vincitore');
+  assert(h.seenFinal, label + ': è comparso il tavolo dei finalisti (restavano 2 giocatori)');
+  assert(h.seenChamp, label + ': a fine partita compare il vincitore');
+  assert(h.finalBeforeChamp, label + ': prima i finalisti, poi il vincitore');
   assert(['Sergio', 'Marco', 'Bruno'].includes(h.seenChamp.name));
-  console.log('Finalisti e vincitore (' + h.seenChamp.name + ') OK');
-  // lo stesso vincitore lo vedono tutti
   await sleep(300);
-  assert.strictEqual(a.state.champion.name, h.state.champion.name);
-  // nuova partita: finale e vincitore spariscono
-  h.s.emit('newgame'); await sleep(500);
+  assert.strictEqual(a.state.champion.name, h.state.champion.name, 'lo stesso vincitore per tutti');
+  console.log(label + ': finalisti e vincitore (' + h.seenChamp.name + ') OK');
+  [h, a, c].forEach(b => b.s.close());
+}
+
+(async () => {
+  await partita('Tavolo veloce', { mode: 'fast', stack: 1000, bb: 20 });
+  // tavolo normale con ricompre e iscrizioni tardive ancora aperte (bui fissi): deve funzionare lo stesso
+  await partita('Tavolo normale con ricompre aperte', { stack: 1000, bb: 200, levelMinutes: 0 });
   console.log('TUTTO OK');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
