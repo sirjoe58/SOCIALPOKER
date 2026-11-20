@@ -35,6 +35,7 @@
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
+    royal: ['Royal', 'radial-gradient(ellipse 85% 50% at 50% 0%, rgba(212,32,47,.38), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 42%, #2a0a10 0%, #12060a 56%, #050203 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 24px)'],
     tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
     spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
     cielo: ['Cielo', 'radial-gradient(ellipse 30% 9% at 20% 18%, rgba(255,255,255,.9), transparent 70%), radial-gradient(ellipse 35% 10% at 78% 30%, rgba(255,255,255,.8), transparent 70%), linear-gradient(180deg, #4aa8f0 0%, #8fd0ff 55%, #d6f0ff 100%)'],
@@ -49,7 +50,7 @@
     smeraldo: ['Smeraldo', 'radial-gradient(ellipse 85% 65% at 50% 40%, #1d4a3c 0%, #0d2620 60%, #05110e 100%)'],
   };
   // scelte personali (valgono solo su questo dispositivo); 'foto' = una tua immagine
-  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'tramonto');
+  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'royal');
   const photos = { felt: store.get('pta_feltimg', ''), env: store.get('pta_envimg', '') };
   const imgUrl = u => !u ? '' : /^data:/.test(u) ? u : serverUrl() + u;
   let themeShown = '';
@@ -68,7 +69,7 @@
         r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.removeProperty('--felt-bg');
       }
       if (T.env === 'foto' && T.envImg) r.setProperty('--env', `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url("${imgUrl(T.envImg)}") center / cover no-repeat`);
-      else r.setProperty('--env', (ENVS[T.env] || ENVS.tramonto)[1]);
+      else r.setProperty('--env', (ENVS[T.env] || ENVS.royal)[1]);
     }
     document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
     document.querySelectorAll('#envSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === env));
@@ -490,7 +491,8 @@
   function cardEl(c, extra) {
     const d = document.createElement('div');
     if (c === '??') { d.className = 'card back' + (extra ? ' ' + extra : ''); return d; }
-    d.className = 'card' + (c[1] === 'h' || c[1] === 'd' ? ' red' : '') + (extra ? ' ' + extra : '');
+    d.className = 'card s-' + c[1] + (c[1] === 'h' || c[1] === 'd' ? ' red' : '') + (extra ? ' ' + extra : '');
+    d.dataset.s = SUIT[c[1]];
     d.innerHTML = `${c[0] === 'T' ? '10' : c[0]}<i>${SUIT[c[1]]}</i>`;
     d.setAttribute('aria-label', c);
     return d;
@@ -1364,4 +1366,3 @@
   if (roomCode) { $('home').hidden = true; $('game').hidden = false; }
   connect();
 })();
-

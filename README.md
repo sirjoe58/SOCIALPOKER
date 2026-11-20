@@ -19,6 +19,7 @@ Funziona su Windows, Mac, Android, iPhone e da qualsiasi browser.
 - 8 colori del tavolo e 12 ambienti a scelta, oppure **le proprie foto** come panno o sfondo; l'organizzatore può far vedere **a tutti** il suo tavolo (anche con le sue foto); effetti sonori in stile cartone animato;
 - avatar cartoon o foto personale;
 - chat in basso a sinistra che si richiude da sola dopo l'invio, con tante **frasi rapide** (comprese quelle del coro) ed emoji;
+- **aspetto Royal Casino**: nero, rosso e oro, carte lucide a quattro colori (picche scuro, cuori rosso, quadri blu, fiori verde) con il seme in filigrana; lo sfondo "Royal" è il primo e il predefinito, e tutta la personalizzazione di prima (colore del tavolo, ambienti, foto) resta uguale;
 - **oggetti da lanciare agli avversari**: tocca un giocatore seduto, oppure il pulsante 🎯 accanto a lui, e scegli: **bomba**, **mitra** (raffica di proiettili con i buchi sul viso), **dinamite** (miccia accesa e poi scoppia), pomodoro, uovo, torta, banana, spaghetti… Si vede chi lancia (nome, anello e traiettoria tratteggiata fino al bersaglio), l'oggetto vola fino a lui e colpisce con effetti speciali e suoni; solo tra giocatori seduti e al massimo un lancio ogni 1,5 secondi;
 - **chipleader**: chi ha più fiches in quel momento porta un'aureola con angioletti e lo striscione "CHIPLEADER" sopra la testa;
 - **tavolo dei finalisti**: quando restano 2 giocatori (se si era partiti in almeno 3) compare la scritta sul tavolo, per 10 secondi piove denaro e carte, e i riflettori restano puntati fino alla fine;
