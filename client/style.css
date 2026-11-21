@@ -815,3 +815,19 @@ body { background-color: #070914; }
 /* striscione "tavolo dei finalisti": in alto al centro, non copre né carte né fiches */
 .final-banner { position: fixed; top: calc(10px + var(--safe-t)); left: 50%; z-index: 9; padding: 4px 16px; font-size: 13px; }
 .final-banner { top: calc(6px + var(--safe-t)); padding: 2px 12px; font-size: 11px; letter-spacing: .06em; }
+
+/* carte: seme grande ridotto, così il valore si legge bene anche sulle carte piccole */
+.card { font-size: 24px; font-weight: 800; }
+.card i { font-size: 14px; margin: 0 0 0 0; }
+.card::after { font-size: 1.35em; right: 3px; bottom: 2px; opacity: .95; }
+
+/* videochat: il video prende il posto dell'avatar (rotondo, stessa misura) */
+.ava.has-video { overflow: visible; }
+.vc-video { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid #1a1512; box-shadow: 0 4px 10px rgba(0,0,0,.6); background: #000; display: block; }
+.seat.turn .vc-video { border-color: var(--brass-hi); }
+.seat-cam { position: absolute; left: -2px; top: -6px; z-index: 7; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid #7fd6ff; background: #14232b; color: #fff; font-size: 14px; line-height: 1; box-shadow: 0 3px 8px rgba(0,0,0,.6); cursor: pointer; }
+.seat-cam.on { border-color: #ff6b6b; background: #3a1414; }
+.seat.compact .seat-cam { width: 24px; height: 24px; font-size: 12px; left: 2px; }
+/* con la videochat le carte salgono un po', così non coprono il volto */
+.seat:has(.ava.has-video) .hole { top: -12px; }
+.seat:has(.ava.has-video) .hole.mine { top: -16px; }

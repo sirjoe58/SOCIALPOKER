@@ -261,6 +261,95 @@
 
   const hasPerm = k => !!(S && S.perms && S.perms.includes(k));
 
+
+  // ---------- videochat (WebRTC, collegamento diretto tra i giocatori) ----------
+  const VC = { local: null, inn: new Map(), out: new Map(), vids: new Map(), asked: new Set(), muted: false, on: false, pend: new Map() };
+  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+  // "inn" = collegamenti da cui RICEVO il video degli altri; "out" = collegamenti con cui INVIO il mio
+  function vcVideo(seat, stream, mine) {
+    let v = VC.vids.get(seat);
+    if (!v) { v = document.createElement('video'); v.className = 'vc-video'; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); VC.vids.set(seat, v); }
+    if (stream && v.srcObject !== stream) v.srcObject = stream;
+    v.muted = !!mine || VC.muted;
+    const pr = v.play && v.play(); if (pr && pr.catch) pr.catch(() => {});
+    return v;
+  }
+  function vcCloseIn(seat) {
+    const pc = VC.inn.get(seat); if (pc) { try { pc.close(); } catch (e) {} VC.inn.delete(seat); }
+    VC.pend.delete('in' + seat); VC.asked.delete(seat);
+    const v = VC.vids.get(seat); if (v) { v.srcObject = null; v.remove(); VC.vids.delete(seat); }
+  }
+  function vcCloseOut(seat) { const pc = VC.out.get(seat); if (pc) { try { pc.close(); } catch (e) {} VC.out.delete(seat); } VC.pend.delete('out' + seat); }
+  function vcNew(seat, dir) {
+    const pc = new RTCPeerConnection(ICE);
+    pc.onicecandidate = e => { if (e.candidate) socket.emit('vc:sig', { to: seat, data: { ice: e.candidate, dir } }); };
+    return pc;
+  }
+  async function vcOffer(seat) {
+    if (!VC.local) return;
+    vcCloseOut(seat);
+    const pc = vcNew(seat, 'out'); VC.out.set(seat, pc);
+    VC.local.getTracks().forEach(t => pc.addTrack(t, VC.local));
+    const o = await pc.createOffer(); await pc.setLocalDescription(o);
+    socket.emit('vc:sig', { to: seat, data: { sdp: pc.localDescription } });
+  }
+  async function vcSignal(msg) {
+    const from = msg.from, d = msg.data || {};
+    try {
+      if (d.want) { if (VC.local) await vcOffer(from); return; }
+      if (d.sdp && d.sdp.type === 'offer') {               // sto ricevendo il video di "from"
+        const v0 = VC.vids.get(from); const pc0 = VC.inn.get(from); if (pc0) { try { pc0.close(); } catch (e) {} }
+        const pc = vcNew(from, 'in'); VC.inn.set(from, pc);
+        pc.ontrack = e => { vcVideo(from, e.streams[0], false); render(); };
+        await pc.setRemoteDescription(d.sdp);
+        (VC.pend.get('in' + from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); VC.pend.delete('in' + from);
+        const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+        socket.emit('vc:sig', { to: from, data: { sdp: pc.localDescription } });
+      } else if (d.sdp && d.sdp.type === 'answer') {
+        const pc = VC.out.get(from); if (pc) { await pc.setRemoteDescription(d.sdp); (VC.pend.get('out' + from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); VC.pend.delete('out' + from); }
+      } else if (d.ice) {
+        // d.dir è il ruolo di chi manda: 'out' -> arriva al mio collegamento in entrata, 'in' -> al mio in uscita
+        const pc = d.dir === 'out' ? VC.inn.get(from) : VC.out.get(from), key = (d.dir === 'out' ? 'in' : 'out') + from;
+        if (pc && pc.remoteDescription) pc.addIceCandidate(d.ice).catch(() => {});
+        else { const l = VC.pend.get(key) || []; l.push(d.ice); VC.pend.set(key, l); }
+      }
+    } catch (e) { /* collegamento fallito: si riprova alla prossima accensione */ }
+  }
+  // chi ha la videocamera accesa nel tavolo: mi collego per vederlo/sentirlo
+  function vcSync() {
+    if (!S) return;
+    S.seats.forEach((p, i) => {
+      if (!p || i === S.you) return;
+      if (p.video && !VC.asked.has(i)) { VC.asked.add(i); socket.emit('vc:sig', { to: i, data: { want: true } }); }
+      if (!p.video && (VC.asked.has(i) || VC.inn.has(i) || VC.vids.has(i))) { vcCloseIn(i); render(); }
+    });
+    // chi esce dal tavolo: chiudo i collegamenti in uscita
+    VC.out.forEach((pc, i) => { if (!S.seats[i]) vcCloseOut(i); });
+  }
+  async function vcStart() {
+    if (VC.local || S.you < 0) return;
+    try {
+      VC.local = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (e) { toast('Non riesco ad accendere videocamera e microfono: controlla i permessi.'); return; }
+    VC.on = true; vcVideo(S.you, VC.local, true);
+    socket.emit('vc:on'); render();
+  }
+  function vcStop() {
+    if (VC.local) VC.local.getTracks().forEach(t => t.stop());
+    VC.local = null; VC.on = false;
+    const v = VC.vids.get(S.you); if (v) { v.srcObject = null; v.remove(); VC.vids.delete(S.you); }
+    [...VC.out.keys()].forEach(vcCloseOut);
+    socket.emit('vc:off'); render();
+  }
+  function vcToggle() { return VC.on ? vcStop() : vcStart(); }
+  // mette il video al posto dell'avatar (chi non ha il video resta con l'avatar)
+  function vcAttach(ava, seat, p) {
+    const v = VC.vids.get(seat);
+    if (!p.video || !v || !v.srcObject) return false;
+    ava.classList.add('has-video'); ava.appendChild(v); const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+    return true;
+  }
+
   // ---------- connessione ----------
   function connect() {
     if (socket) socket.close();
@@ -271,6 +360,7 @@
       $('conn').hidden = false;
       $('conn').textContent = packaged ? 'Server non raggiungibile. Controlla l\'indirizzo server.' : 'Connessione al server…';
     });
+    socket.on('vc:sig', vcSignal);
     socket.on('state', st => {
       const first = !S || S.code !== st.code;
       const old = S; S = st; clockOffset = st.now - Date.now();
@@ -278,6 +368,7 @@
       if (first) { prevSeq = st.logSeq; prevHand = st.handNo; } else fx(old);
       if (!old || JSON.stringify(old.theme) !== JSON.stringify(st.theme) || JSON.stringify(old.perms) !== JSON.stringify(st.perms)) applyTheme();
       render();
+      vcSync();
       endgameFx(first);
     });
     socket.on('chat', m => addChat(m, true));
@@ -658,13 +749,19 @@
         + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '');
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
       el.dataset.seat = i;
-      const ava = document.createElement('div'); ava.className = 'ava'; ava.appendChild(avImg(p.avatar));
+      const ava = document.createElement('div'); ava.className = 'ava'; if (!vcAttach(ava, i, p)) ava.appendChild(avImg(p.avatar));
       if (S.toAct === i && S.phase !== 'showdown') { const ar = document.createElement('div'); ar.className = 'turn-arrow'; ar.setAttribute('aria-label', 'Tocca a ' + p.name); el.appendChild(ar); }
       const plate = document.createElement('div'); plate.className = 'plate';
       const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (i === S.you ? 'Tu' : p.name) + (p.host ? ' ★' : '');
       const st = document.createElement('div'); st.className = 'st'; st.textContent = p.allIn && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? 'All-in' : fmt(p.stack);
       plate.append(nm, st);
       el.append(ava, plate);
+      if (i === S.you && navigator.mediaDevices && window.RTCPeerConnection) {
+        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'seat-cam' + (VC.on ? ' on' : ''); vb.textContent = VC.on ? '⏹' : '📹';
+        vb.title = VC.on ? 'Spegni la videochat (torni all\'avatar)' : 'Accendi la videochat'; vb.setAttribute('aria-label', vb.title);
+        vb.addEventListener('click', e => { e.stopPropagation(); vcToggle(); });
+        el.appendChild(vb);
+      }
       // pulsante ben visibile per lanciare un oggetto a questo giocatore
       if (S.you >= 0 && i !== S.you) {
         const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'seat-throw'; tb.textContent = '🎯';

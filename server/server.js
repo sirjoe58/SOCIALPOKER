@@ -226,7 +226,7 @@ function stateFor(room, token) {
       name: p.name, avatar: p.avatar || 1, stack: p.stack, bet: p.bet, folded: p.folded, allIn: p.allIn,
       exposed: !!(t.inProgress() && t.autoRunout && p.inHand && !p.folded),
       inHand: p.inHand, sittingOut: p.sittingOut, sitOut: !!(p.sitOutReq || p.sitOut), autoSitOut: !!p.autoSitOut, showed: !!p.showReq, cards,
-      connected: !!(pl && pl.sockets.size), host: p.token === room.hostToken,
+      connected: !!(pl && pl.sockets.size), video: !!(pl && pl.video && pl.sockets.size), host: p.token === room.hostToken,
       shown: reveal && !p.folded && p.shown ? p.shown : null,
       net: p.stack - (p.invested || 0), buyins: p.buyins,
     };
@@ -633,6 +633,24 @@ io.on('connection', socket => {
     if (!v && room.started && room.table.phase === 'waiting') startNext(room);
   });
 
+  // ---- videochat (WebRTC): il server fa solo da "postino" per i messaggi di collegamento ----
+  socket.on('vc:on', () => {
+    if (!room) return; const pl = room.players.get(token); if (!pl) return;
+    pl.video = true; broadcast(room);
+  });
+  socket.on('vc:off', () => {
+    if (!room) return; const pl = room.players.get(token); if (!pl) return;
+    pl.video = false; broadcast(room);
+  });
+  socket.on('vc:sig', msg => {
+    if (!room || !msg || typeof msg !== 'object') return;
+    const me = room.players.get(token); if (!me) return;
+    const to = [...room.players.values()].find(x => x.seat === msg.to);
+    if (!to || to === me) return;
+    const payload = { from: me.seat, data: msg.data };
+    for (const sid of to.sockets) io.to(sid).emit('vc:sig', payload);
+  });
+
   socket.on('uploadAvatar', (data, ack) => {
     if (typeof ack !== 'function') return;
     const id = addCustomAvatar(data);
@@ -755,7 +773,7 @@ io.on('connection', socket => {
   socket.on('disconnect', () => {
     if (!room) return;
     const pl = room.players.get(token);
-    if (pl) { pl.sockets.delete(socket.id); if (!pl.sockets.size) pl.leftAt = Date.now(); }
+    if (pl) { pl.sockets.delete(socket.id); if (!pl.sockets.size) { pl.leftAt = Date.now(); pl.video = false; } }
     room.lastSeen = Date.now();
     broadcast(room);
   });

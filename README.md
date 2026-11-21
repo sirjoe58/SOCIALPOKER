@@ -36,6 +36,14 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Videochat (novità 1.15)
+Ogni giocatore ha vicino all'avatar un pulsante 📹. Toccandolo si accendono videocamera e microfono: il tuo volto (rotondo) prende il posto dell'avatar e tutti al tavolo ti vedono e ti sentono. Toccando ⏹ torni all'avatar; puoi riaccenderla quando vuoi. Chi non la accende continua a giocare con l'avatar e vede/sente gli altri.
+- Il video va direttamente da un giocatore all'altro (WebRTC); il server fa solo da "postino" dei messaggi di collegamento.
+- Qualità volutamente bassa (240×240, 15 immagini/s) per reggere fino a 11 giocatori.
+- Funziona solo su indirizzo https (Render lo è). Il browser/telefono chiede il permesso di videocamera e microfono.
+- Alcune reti (4G di certi operatori, aziende) bloccano il collegamento diretto: serve un server TURN (non incluso).
+- App Android: servono i permessi videocamera/microfono (inclusi nella 1.15, serve ricostruire l'app).
+
 ## Come si gioca
 
 1. Tocca il tuo nome tra i giocatori registrati (o scrivilo e scegli l'avatar), poi **Crea un nuovo tavolo**. Scegli fiches iniziali, big blind e numero di posti (da 2 a 11).
