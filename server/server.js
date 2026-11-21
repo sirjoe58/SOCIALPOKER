@@ -10,7 +10,7 @@ const { Table } = require('./engine');
 const PORT = process.env.PORT || 3000;
 const TURN_SECONDS = +process.env.TEST_TURN_S || 30;   // solo i collaudi lo accorciano
 const FAST = !!process.env.FAST_TEST;          // solo per i collaudi automatici
-const MAX_SEATS = 11;
+const MAX_SEATS = 9;
 // livelli dei bui (small blind; il big è il doppio): 10/20, 15/30, 25/50, 50/100, 75/150, 100/200…
 const SB_LEVELS = [5, 10, 15, 25, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000];
 const MINUTE_MS = +process.env.TEST_MINUTE_MS || 60000;   // solo i collaudi accorciano il minuto
@@ -73,6 +73,18 @@ function touchPlayer(name, avatar) {
 }
 const cleanAvatar = a => (typeof a === 'string' && /^c[0-9a-f]{12}$/.test(a) && customAvatars[a.slice(1)]) ? a : clampInt(a, 1, AVATARS, 1);
 
+// server di appoggio per la videochat (STUN gratuiti; TURN opzionale: variabili TURN_URL, TURN_USER, TURN_PASS su Render)
+app.get('/ice', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*'); res.set('Cache-Control', 'no-store');
+  const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+  if (process.env.TURN_URL) {
+    list.push({ urls: process.env.TURN_URL.split(',').map(x => x.trim()).filter(Boolean), username: process.env.TURN_USER || '', credential: process.env.TURN_PASS || '' });
+  } else {
+    // servizio pubblico gratuito (può essere lento o non sempre disponibile): meglio un proprio TURN, vedi il manuale
+    list.push({ urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' });
+  }
+  res.json({ iceServers: list, turn: !!process.env.TURN_URL });
+});
 app.use(express.static(path.join(__dirname, '..', 'client')));
 app.get('/health', (_, res) => res.send('ok'));
 app.get('/api/classifica', async (_, res) => { await statsReady; res.json(leaderboard()); });

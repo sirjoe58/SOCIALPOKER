@@ -831,3 +831,35 @@ body { background-color: #070914; }
 /* con la videochat le carte salgono un po', così non coprono il volto */
 .seat:has(.ava.has-video) .hole { top: -22px; }
 .seat:has(.ava.has-video) .hole.mine { top: -30px; }
+
+/* ===== v1.16: tavolo tondo e compatto (max 9), carte sopra l'avatar, pulsanti piccoli, chipleader fuori dal tavolo ===== */
+.seat { --avs: 58px; } .seat.compact { --avs: 46px; }
+@media (max-width: 480px) { .seat { --avs: 46px; } .seat.compact { --avs: 36px; } }
+
+/* tavolo: ovale pieno, più stretto */
+.table { border-radius: 50% / 46%; width: min(78vw, 150vh * 0.58); }
+.felt, .felt::after { border-radius: 50% / 46% !important; }
+@media (orientation: landscape) {
+  .table { border-radius: 46% / 50%; width: min(66vw, 150vh); }
+  .felt, .felt::after { border-radius: 46% / 50% !important; }
+}
+
+/* le carte stanno sempre SOPRA l'avatar/videochat, senza coprirlo */
+.seats .seat .hole, .seats .seat.compact .hole, .seats .seat .hole.mine { top: -2px !important; transform: translate(-50%, -100%) !important; }
+.seat.has-cards .turn-arrow { display: none; }
+.seat.has-cards .badge, .seat .badge { left: calc(50% + var(--avs) / 2 + 3px); top: calc(var(--avs) / 2 - 8px); transform: none; }
+
+/* chipleader: aureola, angioletti e striscione di lato, fuori dal tavolo */
+.leader { left: calc(50% + var(--lx, 0px)); top: calc(var(--avs) / 2 + var(--ly, 0px) + 12px); transform: scale(.85); }
+
+/* pulsanti più piccoli (circa la metà) */
+.actions { gap: 6px !important; min-height: 32px !important; }
+.actions .btn { min-height: 32px !important; padding: 5px 6px !important; font-size: 13px !important; border-radius: 6px !important; }
+.btn.pre { min-height: 28px !important; font-size: 11px !important; padding: 4px 6px !important; }
+.actions:not(.pre-mode) .sitout-btn { min-height: 26px !important; font-size: 11px !important; }
+.presets button { padding: 4px 0 !important; font-size: 11px !important; }
+.raise { padding: 8px !important; }
+.seat-throw, .seat-cam { width: 22px !important; height: 22px !important; font-size: 11px !important; }
+.seat.compact .seat-throw, .seat.compact .seat-cam { width: 20px !important; height: 20px !important; font-size: 10px !important; }
+@media (min-width: 900px) { .actions { width: 360px !important; } .raise { width: 360px !important; } }
+@media (orientation: portrait) { .table { height: min(57vh, 116vw, calc(100% - 132px)) !important; width: min(80vw, 150vh * 0.58); } }

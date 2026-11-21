@@ -36,6 +36,13 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.16
+- Tavolo più tondo e compatto, fino a **9** giocatori (anche nella creazione del tavolo).
+- Le carte stanno sempre sopra l'avatar/videochat e non li coprono.
+- Pulsanti d'azione e di preselezione più piccoli.
+- Chipleader: aureola, angioletti e striscione di lato, fuori dal tavolo.
+- Videochat più robusta: se un video non arriva si vede l'avatar (niente cerchi neri), il collegamento si ripete da solo, banda ridotta in base ai giocatori collegati. Per le reti difficili si può impostare un server TURN su Render con le variabili `TURN_URL`, `TURN_USER`, `TURN_PASS` (vedi manuale amministratore).
+
 ## Videochat (novità 1.15)
 Ogni giocatore ha vicino all'avatar un pulsante 📹. Toccandolo si accendono videocamera e microfono: il tuo volto (rotondo) prende il posto dell'avatar e tutti al tavolo ti vedono e ti sentono. Toccando ⏹ torni all'avatar; puoi riaccenderla quando vuoi. Chi non la accende continua a giocare con l'avatar e vede/sente gli altri.
 - Il video va direttamente da un giocatore all'altro (WebRTC); il server fa solo da "postino" dei messaggi di collegamento.

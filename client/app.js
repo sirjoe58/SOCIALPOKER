@@ -264,14 +264,31 @@
 
   // ---------- videochat (WebRTC, collegamento diretto tra i giocatori) ----------
   const VC = { local: null, inn: new Map(), out: new Map(), vids: new Map(), asked: new Set(), muted: false, on: false, pend: new Map() };
-  const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+  let ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+  fetch(serverUrl() + '/ice').then(r => r.json()).then(j => { if (j && j.iceServers) ICE = { iceServers: j.iceServers }; }).catch(() => {});
+  const retries = new Map();                        // tentativi di ricollegamento per giocatore
+  let rdTimer = 0; const renderSoon = () => { clearTimeout(rdTimer); rdTimer = setTimeout(render, 80); };
+  // quanto video mandare: più giocatori collegati, meno banda a testa
+  function vcCap(pc) {
+    try {
+      const n = Math.max(1, VC.out.size);
+      const kbps = Math.max(40, Math.round(260 / n));
+      pc.getSenders().forEach(se => {
+        if (!se.track) return; const p = se.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        if (se.track.kind === 'video') { p.encodings[0].maxBitrate = kbps * 1000; p.encodings[0].maxFramerate = 12; }
+        else p.encodings[0].maxBitrate = 24000;
+        se.setParameters(p).catch(() => {});
+      });
+    } catch (e) {}
+  }
   // "inn" = collegamenti da cui RICEVO il video degli altri; "out" = collegamenti con cui INVIO il mio
   function vcVideo(seat, stream, mine) {
     let v = VC.vids.get(seat);
     if (!v) { v = document.createElement('video'); v.className = 'vc-video'; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); VC.vids.set(seat, v); }
     if (stream && v.srcObject !== stream) v.srcObject = stream;
     v.muted = !!mine || VC.muted;
-    const pr = v.play && v.play(); if (pr && pr.catch) pr.catch(() => {});
+    if (!v._ev) { v._ev = 1; ['loadedmetadata', 'playing', 'resize'].forEach(ev => v.addEventListener(ev, renderSoon)); }
+    if (v.paused) { const pr = v.play && v.play(); if (pr && pr.catch) pr.catch(() => {}); }
     return v;
   }
   function vcCloseIn(seat) {
@@ -290,6 +307,7 @@
     vcCloseOut(seat);
     const pc = vcNew(seat, 'out'); VC.out.set(seat, pc);
     VC.local.getTracks().forEach(t => pc.addTrack(t, VC.local));
+    vcCap(pc);
     const o = await pc.createOffer(); await pc.setLocalDescription(o);
     socket.emit('vc:sig', { to: seat, data: { sdp: pc.localDescription } });
   }
@@ -300,7 +318,20 @@
       if (d.sdp && d.sdp.type === 'offer') {               // sto ricevendo il video di "from"
         const v0 = VC.vids.get(from); const pc0 = VC.inn.get(from); if (pc0) { try { pc0.close(); } catch (e) {} }
         const pc = vcNew(from, 'in'); VC.inn.set(from, pc);
-        pc.ontrack = e => { vcVideo(from, e.streams[0], false); render(); };
+        pc.ontrack = e => { vcVideo(from, e.streams[0], false); renderSoon(); };
+        pc.onconnectionstatechange = () => {
+          if (VC.inn.get(from) !== pc) return;
+          if (pc.connectionState === 'connected') retries.set(from, 0);
+          if (['failed', 'closed'].includes(pc.connectionState) || pc.connectionState === 'disconnected') {
+            const t = pc.connectionState === 'disconnected' ? 4000 : 300;
+            setTimeout(() => {
+              if (VC.inn.get(from) !== pc || pc.connectionState === 'connected') return;
+              const n = (retries.get(from) || 0) + 1; retries.set(from, n);
+              vcCloseIn(from); renderSoon();
+              if (n <= 5) setTimeout(vcSync, 800 * n);        // riprova a collegarsi
+            }, t);
+          }
+        };
         await pc.setRemoteDescription(d.sdp);
         (VC.pend.get('in' + from) || []).forEach(c => pc.addIceCandidate(c).catch(() => {})); VC.pend.delete('in' + from);
         const a = await pc.createAnswer(); await pc.setLocalDescription(a);
@@ -346,7 +377,8 @@
   function vcAttach(ava, seat, p) {
     const v = VC.vids.get(seat);
     if (!p.video || !v || !v.srcObject) return false;
-    ava.classList.add('has-video'); ava.appendChild(v); const pr = v.play(); if (pr && pr.catch) pr.catch(() => {});
+    if (seat !== S.you && !(v.videoWidth > 0)) return false;     // nero/nessun segnale: si vede l'avatar
+    ava.classList.add('has-video'); ava.appendChild(v); if (v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
     return true;
   }
 
@@ -354,7 +386,7 @@
   function connect() {
     if (socket) socket.close();
     socket = io(serverUrl(), { transports: ['websocket', 'polling'], reconnectionDelayMax: 4000 });
-    socket.on('connect', () => { $('conn').hidden = true; if (roomCode) join(roomCode, true); });
+    socket.on('connect', () => { VC.asked.clear(); if (VC.on) socket.emit('vc:on'); $('conn').hidden = true; if (roomCode) join(roomCode, true); });
     socket.on('disconnect', () => { $('conn').hidden = false; });
     socket.on('connect_error', () => {
       $('conn').hidden = false;
@@ -681,7 +713,7 @@
     const pos = occ.indexOf(i), mine = S.you >= 0 ? occ.indexOf(S.you) : 0;
     const rel = ((pos - mine) % n + n) % n;
     const a = Math.PI / 2 + rel * 2 * Math.PI / n;
-    const e = 2 / 3.2, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
+    const e = 2 / 2.25, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
     return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
   let resultShown = 0, champShown = false, prevSeatCards = '';
@@ -697,7 +729,7 @@
     const f = n => n.toFixed(1);
     // forma interna: rettangolo con angoli ellittici, come il bordo del panno ma rimpicciolito
     const shape = (ix, iy) => {
-      const W = w - 2 * ix, H = h - 2 * iy, rx = (land ? 0.3 : 0.5) * W, ry = (land ? 0.5 : 0.3) * H;
+      const W = w - 2 * ix, H = h - 2 * iy, rx = (land ? 0.42 : 0.5) * W, ry = (land ? 0.5 : 0.42) * H;
       const L = ix, T = iy, R = ix + W, B = iy + H, my = h / 2;
       return {
         bottom: `M${f(L)},${f(my)} L${f(L)},${f(Math.max(my, B - ry))} A${f(rx)},${f(ry)} 0 0 0 ${f(L + rx)},${f(B)} L${f(R - rx)},${f(B)} A${f(rx)},${f(ry)} 0 0 0 ${f(R)},${f(Math.max(my, B - ry))} L${f(R)},${f(my)}`,
@@ -728,7 +760,7 @@
   function renderSeats() {
     const wrap = $('seats'); wrap.innerHTML = '';
     const g = geometry(); if (!g.W) return;
-    const compact = S.seats.filter(Boolean).length >= 8, small = g.W < 520;
+    const compact = S.seats.filter(Boolean).length >= 7, small = g.W < 520;
     wrap.classList.toggle('compact', compact);
     const winners = new Set();
     if (S.result) S.result.pots.forEach(p => p.winners.forEach(w => winners.add(w)));
@@ -772,6 +804,10 @@
       // chipleader del momento: aureola, angioletti e striscione (sopra le carte, senza coprire il gioco)
       if (i === lead) {
         el.classList.add('is-leader');
+        let ox = -dx, oy = -dy;                                    // verso l'esterno del tavolo
+        if (Math.abs(oy) > 0.75) { ox = (pos.x >= g.cx ? 1 : -1) * 0.95; oy = Math.sign(oy) * 0.25; }   // posti in alto/in basso: di lato
+        const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
+        el.style.setProperty('--lx', Math.round(ox * 48) + 'px'); el.style.setProperty('--ly', Math.round(oy * 52) + 'px');
         const ld = document.createElement('div'); ld.className = 'leader'; ld.setAttribute('aria-label', p.name + ' è il chipleader');
         ld.innerHTML = '<i class="l-ribbon">CHIPLEADER</i><i class="l-halo"></i><b class="l-ang a1">👼</b><b class="l-ang a2">👼</b><b class="l-ang a3">👼</b>';
         el.appendChild(ld);
