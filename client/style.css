@@ -829,5 +829,5 @@ body { background-color: #070914; }
 .seat-cam.on { border-color: #ff6b6b; background: #3a1414; }
 .seat.compact .seat-cam { width: 24px; height: 24px; font-size: 12px; left: 2px; }
 /* con la videochat le carte salgono un po', così non coprono il volto */
-.seat:has(.ava.has-video) .hole { top: -12px; }
-.seat:has(.ava.has-video) .hole.mine { top: -16px; }
+.seat:has(.ava.has-video) .hole { top: -22px; }
+.seat:has(.ava.has-video) .hole.mine { top: -30px; }
