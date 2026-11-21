@@ -66,8 +66,26 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload in-preparazione mobile/PokerTraAmici-Android.apk --clobber
 
+  mac:
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: App per Mac (Intel e Apple Silicon)
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run build:mac
+      - name: Carica il file per Mac nella bozza
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload in-preparazione desktop/dist/*.dmg --clobber
+
   release:
-    needs: [windows, android]
+    needs: [windows, android, mac]
     if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
@@ -81,4 +99,4 @@ jobs:
           gh release delete ultima-versione --yes --cleanup-tag || true
           gh release edit in-preparazione --tag ultima-versione --target ${{ github.sha }} --draft=false \
             --title "Ultima versione $VER" \
-            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk."
+            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk · Mac: PokerTraAmici-Mac.dmg."
