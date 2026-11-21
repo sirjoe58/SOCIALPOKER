@@ -110,6 +110,21 @@ window.Sfx = (() => {
     },
     // oggetto lanciato: "fiuuu" in volo e "splat" all'arrivo
     whoosh() { noise({ dur: 0.3, vol: 0.16, from: 500, to: 3200, q: 0.7 }); },
+    // musica trionfale per il vincitore: rullo di timpani, fanfara di ottoni e accordo finale con piatti (circa 10 secondi)
+    triumph() {
+      for (let k = 0; k < 14; k++) tone({ type: 'sine', f0: 95, f1: 55, t: k * 0.085, dur: 0.16, vol: 0.22 + k * 0.012 });
+      const brass = (f, t, d, v = 0.13) => {
+        tone({ type: 'sawtooth', f0: f, t, dur: d, vol: v, attack: 0.03, vib: d > 0.5 ? 4 : 0, vibRate: 5 });
+        tone({ type: 'square', f0: f * 2, t, dur: d, vol: v * 0.35, attack: 0.03 });
+        tone({ type: 'triangle', f0: f / 2, t, dur: d, vol: v * 0.7, attack: 0.03 });
+      };
+      [[392, 1.3, .16], [392, 1.5, .16], [392, 1.7, .16], [523.25, 1.9, .75], [392, 2.8, .2], [523.25, 3.05, .2], [659.25, 3.3, 1.0],
+       [587.33, 4.4, .2], [523.25, 4.65, .2], [587.33, 4.9, .2], [659.25, 5.15, .2], [698.46, 5.4, .2], [783.99, 5.65, 1.3]].forEach(([f, t, d]) => brass(f, t, d));
+      [523.25, 659.25, 783.99, 1046.5].forEach(f => brass(f, 7.2, 2.6, 0.12));
+      brass(130.81, 7.2, 2.6, 0.2); brass(196, 7.2, 2.6, 0.14);
+      noise({ t: 7.2, dur: 2.6, vol: 0.2, from: 9000, to: 2500, q: 0.6 });
+      for (let k = 0; k < 6; k++) tone({ type: 'sine', f0: 100, f1: 50, t: 7.2 + k * 0.12, dur: 0.2, vol: 0.4 });
+    },
     // finale: gong, fanfara del vincitore e botti dei fuochi d'artificio
     gong() { tone({ type: 'sine', f0: 110, f1: 70, dur: 1.6, vol: 0.4 }); tone({ type: 'triangle', f0: 220, f1: 140, dur: 1.2, vol: 0.15 }); },
     fanfare() { [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, k) => tone({ type: 'triangle', f0: f, t: k * 0.16, dur: k > 3 ? 0.5 : 0.2, vol: 0.2 })); },

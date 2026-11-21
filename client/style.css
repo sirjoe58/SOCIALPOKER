@@ -729,3 +729,89 @@ body { background-color: #050203; }
 .tm-grid button { background: #2b1a1f; }
 .tm-grid button:active { background: #4a2a30; }
 .swatch.on { border-color: var(--brass-hi); }
+
+/* =====================================================================
+   SALA POKER ONLINE — ispirato ai video di riferimento: blu notte, panno verde con bordo nero,
+   targhette a capsula, carte bianche classiche e pulsanti rossi lucidi.
+   Funzioni, scritte sul tavolo, chat, lanci, personalizzazione e menu restano come prima.
+   ===================================================================== */
+:root { --suit-red: #d0182b; --muted: #aab0c4; --line: rgba(255,255,255,.12); --panel: rgba(14, 17, 28, .95); }
+body { background-color: #070914; }
+#home { background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(80,100,200,.22) 0%, transparent 70%); }
+.brand h1 { background: none; color: var(--ivory); filter: none; }
+.btn { background: linear-gradient(180deg, #353a4d, #20232f); box-shadow: 0 2px 0 #0a0b11, 0 6px 12px rgba(0,0,0,.35); border-radius: 10px; }
+.btn.brass { background: linear-gradient(180deg, #e51b30 0%, #b3101f 52%, #8a0a17 100%); box-shadow: 0 2px 0 #4d0610, inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.ghost { border-color: rgba(255,255,255,.35); color: #fff; }
+.field input, .field select, input.full, .chat-form input { background: #0c0f1a; border-color: rgba(255,255,255,.2); }
+.field input:focus, input.full:focus { border-color: #e51b30; }
+.icon-btn { background: rgba(14, 17, 28, .6); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+
+/* tavolo: bordo nero spesso e panno verde, niente legno */
+.table { background: linear-gradient(180deg, #2a2b31 0%, #101115 55%, #050506 100%);
+  box-shadow: 0 0 0 2px #3a3b44, 0 24px 60px rgba(0,0,0,.75), inset 0 3px 3px rgba(255,255,255,.2), inset 0 -8px 16px rgba(0,0,0,.8); }
+.felt { box-shadow: 0 0 0 3px #060607, 0 0 0 5px #2a2b31, inset 0 0 70px rgba(0,0,0,.55), inset 0 8px 30px rgba(0,0,0,.3); }
+.felt::after { border-color: rgba(255,255,255,.07); }
+
+/* targhette a capsula scura */
+.plate { background: linear-gradient(180deg, #34363e, #17181d); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 9px 12px 4px; box-shadow: 0 4px 10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.1); }
+.ava img { box-shadow: 0 0 0 2px #0b0c10, 0 0 0 4px rgba(255,255,255,.25), 0 5px 12px rgba(0,0,0,.6); }
+.seat.turn .plate { border-color: #ffe08a; box-shadow: 0 0 0 2px rgba(255,224,138,.4), 0 4px 12px rgba(0,0,0,.6); }
+
+/* carte classiche: bianche, valore e seme in alto a sinistra, seme grande in basso */
+.card { background: #fff; border-radius: 7px; align-items: flex-start; justify-content: flex-start; padding: 3px 0 0 5px; font: 700 22px/1 var(--sans);
+  box-shadow: 0 2px 6px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.2); overflow: hidden; }
+.card i { font-size: 15px; margin: 1px 0 0 -1px; line-height: 1; }
+.card::after { right: 3px; bottom: 1px; font: 400 2.4em/1 var(--sans); opacity: 1; }
+.card.s-s, .card.s-c { color: #0b0f1a; } .card.s-h, .card.s-d { color: #d0182b; }
+.card.back { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.22) 0 16%, transparent 17%), repeating-linear-gradient(45deg, #b3122a 0 4px, #c9283f 4px 8px); border: 3px solid #fff; }
+.card.win { box-shadow: 0 0 0 2.5px #ffe08a, 0 0 16px rgba(255,224,138,.8); }
+
+/* pulsanti d'azione: rettangoli rossi lucidi, grandi */
+.actions { gap: 10px; min-height: 60px; }
+.actions .btn { min-height: 60px; padding: 10px 6px; border-radius: 8px; font-size: 17px; line-height: 1.15; }
+.btn.act-fold, .btn.act-call, .btn.act-raise, .btn.act-show { background: linear-gradient(180deg, #e51b30 0%, #b3101f 52%, #8a0a17 100%); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.45); box-shadow: 0 2px 0 #4d0610, inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.act-show { grid-column: 1 / -1; }
+.presets button { background: linear-gradient(180deg, #d9192d, #94091a); color: #fff; border: 0; border-radius: 6px; box-shadow: 0 1px 0 #4d0610; }
+.raise { background: rgba(10, 12, 22, .92); border-radius: 12px; }
+.raise input[type=range] { accent-color: #e51b30; }
+
+/* preselezioni e IN SITOUT: tasti scuri con casella */
+.btn.pre { background: #151824; border: 1px solid rgba(255,255,255,.22); border-radius: 8px; min-height: 52px; font-size: 14px; font-weight: 600; box-shadow: none; }
+.btn.pre.on { border-color: #e51b30; color: #fff; background: rgba(229,27,48,.2); box-shadow: 0 0 0 1px rgba(229,27,48,.45); }
+.btn.sitout-btn { letter-spacing: .06em; font-weight: 800; }
+.btn.sitout-btn.on { border-color: #ffb36b; color: #ffb36b; background: rgba(255,179,107,.12); box-shadow: none; }
+.actions:not(.pre-mode) .sitout-btn { grid-column: 1 / -1; min-height: 46px; }
+
+/* barra codice e bui: colonna verticale a sinistra, trascinabile */
+.topinfo { position: fixed; left: 6px; top: 34%; z-index: 7; width: 88px; padding: 6px 6px 8px; text-align: center; line-height: 1.25; cursor: grab; touch-action: none; user-select: none;
+  background: rgba(10, 12, 24, .82); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+.topinfo::before { content: ''; display: block; width: 28px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); margin: 0 auto 7px; }
+.topinfo b { font: 700 14px var(--sans); letter-spacing: .1em; color: #ffe08a; word-break: break-all; }
+.topinfo #tBlinds { display: block; }
+.topinfo i.ti { display: block; font-style: normal; font-size: 11px; margin-top: 5px; color: #d3d8ea; overflow-wrap: anywhere; }
+.topinfo i.ti + i.ti { padding-top: 5px; border-top: 1px solid rgba(255,255,255,.1); }
+.topinfo.dragging { cursor: grabbing; opacity: .9; box-shadow: 0 10px 24px rgba(0,0,0,.7); }
+
+/* tavolo dei finalisti: riflettori che illuminano il panno */
+.spots { background: radial-gradient(ellipse 80% 58% at 50% 48%, transparent 30%, rgba(0,0,14,.72) 100%); }
+.spots .pool { position: absolute; border-radius: 50%; mix-blend-mode: screen; filter: blur(4px); pointer-events: none;
+  background: radial-gradient(ellipse, rgba(255,246,214,.6) 0%, rgba(255,246,214,.2) 48%, transparent 72%); animation: pool-move 7s ease-in-out infinite; }
+.spots .p1 { left: 8%; top: 36%; width: 46%; height: 26%; } .spots .p2 { right: 6%; top: 46%; width: 46%; height: 26%; animation-delay: -2.3s; } .spots .p3 { left: 26%; top: 55%; width: 48%; height: 24%; animation-delay: -4.6s; opacity: .8; }
+@keyframes pool-move { 0%, 100% { transform: translate(-14px, -6px) scale(.95); } 50% { transform: translate(14px, 8px) scale(1.06); } }
+
+/* nome del vincitore: oro in 3D che ruota piano */
+.champ-name { animation: champ-3d 3.2s ease-in-out infinite alternate;
+  filter: drop-shadow(0 1px 0 #b07a00) drop-shadow(0 2px 0 #a06f00) drop-shadow(0 3px 0 #926400) drop-shadow(0 4px 0 #845a00) drop-shadow(0 5px 0 #765000) drop-shadow(0 6px 0 #684600) drop-shadow(0 7px 0 #5a3c00) drop-shadow(0 8px 0 #4c3200) drop-shadow(0 18px 16px rgba(0,0,0,.65)) drop-shadow(0 0 26px rgba(255,200,60,.7)); }
+@keyframes champ-3d { from { transform: perspective(700px) rotateX(12deg) rotateY(-14deg) scale(1); } to { transform: perspective(700px) rotateX(6deg) rotateY(14deg) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .spots .pool, .champ-name { animation: none; } }
+
+/* pannelli: stessi di prima, con i colori nuovi */
+.chat-panel { background: rgba(14, 17, 28, .96); border-color: rgba(255,255,255,.25); }
+.chat-btn { background: linear-gradient(180deg, #e51b30, #9a0a1b); }
+.sheet { background: #12141e; border-color: #2c3144; }
+.throw-menu { background: #12141e; border-color: rgba(255,255,255,.35); }
+.tm-grid button { background: #232738; }
+
+/* striscione "tavolo dei finalisti": in alto al centro, non copre né carte né fiches */
+.final-banner { position: fixed; top: calc(10px + var(--safe-t)); left: 50%; z-index: 9; padding: 4px 16px; font-size: 13px; }
+.final-banner { top: calc(6px + var(--safe-t)); padding: 2px 12px; font-size: 11px; letter-spacing: .06em; }

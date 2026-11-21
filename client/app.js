@@ -35,6 +35,7 @@
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
+    sala: ['Sala poker', 'radial-gradient(ellipse 85% 60% at 50% 42%, #2b3058 0%, #151a36 52%, #070914 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 1px, transparent 1px 46px), repeating-linear-gradient(-45deg, rgba(255,255,255,.028) 0 1px, transparent 1px 46px)'],
     royal: ['Royal', 'radial-gradient(ellipse 85% 50% at 50% 0%, rgba(212,32,47,.38), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 42%, #2a0a10 0%, #12060a 56%, #050203 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 24px)'],
     tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
     spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
@@ -50,7 +51,7 @@
     smeraldo: ['Smeraldo', 'radial-gradient(ellipse 85% 65% at 50% 40%, #1d4a3c 0%, #0d2620 60%, #05110e 100%)'],
   };
   // scelte personali (valgono solo su questo dispositivo); 'foto' = una tua immagine
-  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'royal');
+  let felt = store.get('pta_felt', 'verde'), env = store.get('pta_env', 'sala');
   const photos = { felt: store.get('pta_feltimg', ''), env: store.get('pta_envimg', '') };
   const imgUrl = u => !u ? '' : /^data:/.test(u) ? u : serverUrl() + u;
   let themeShown = '';
@@ -69,7 +70,7 @@
         r.setProperty('--felt-a', f[1]); r.setProperty('--felt-b', f[2]); r.removeProperty('--felt-bg');
       }
       if (T.env === 'foto' && T.envImg) r.setProperty('--env', `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url("${imgUrl(T.envImg)}") center / cover no-repeat`);
-      else r.setProperty('--env', (ENVS[T.env] || ENVS.royal)[1]);
+      else r.setProperty('--env', (ENVS[T.env] || ENVS.sala)[1]);
     }
     document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
     document.querySelectorAll('#envSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === env));
@@ -573,7 +574,7 @@
     else if (S.started && B.closeBB < 0) parts.push('<span class="reg closed">senza registrazione tardiva</span>');
     else if (S.started && B.closeBB) parts.push(B.regOpen ? `<span class="reg">iscrizioni aperte</span>` : `<span class="reg closed">iscrizioni chiuse</span>`);
     else parts.push(S.handNo ? 'mano ' + S.handNo : 'in attesa');
-    el.innerHTML = parts.join(' · ');
+    el.innerHTML = parts.map(x => `<i class="ti">${x}</i>`).join('');
   }
   setInterval(renderTopInfo, 1000);
 
@@ -778,11 +779,14 @@
       if (S.started && me.sitOut) msg = 'Sei in sit-out: tocca «Torna a giocare» per ricevere di nuovo le carte.';
       else if (S.started && me.sittingOut) msg = 'Rientri alla prossima mano.';
       else if (S.started && S.toAct >= 0 && S.seats[S.toAct]) msg = `Tocca a ${S.seats[S.toAct].name}`;
-      act.appendChild(waitEl(msg)); return layoutFooter();
+      act.appendChild(waitEl(msg));
+      if (S.started && me.stack > 0) act.appendChild(sitButton(me));
+      return layoutFooter();
     }
     // è il mio turno: se avevo preselezionato una mossa, la eseguo
     if (pre && pre.hand === S.handNo) {
       const p = pre; pre = null;
+      if (p.type === 'fold') return setTimeout(() => send('fold'), 250);
       if (p.type === 'checkfold') return setTimeout(() => send(L.canCheck ? 'check' : 'fold'), 250);
       if (p.type === 'check' && L.canCheck) return setTimeout(() => send('check'), 250);
       if (p.type === 'call' && !L.canCheck && L.toCall === p.amount) return setTimeout(() => send('call'), 250);
@@ -793,6 +797,11 @@
       : btn(L.toCall >= me.stack ? `All-in ${fmt(L.toCall)}` : `Chiama ${fmt(L.toCall)}`, 'act-call', () => send('call')));
     if (L.canRaise && me.stack > L.toCall) act.appendChild(btn(S.currentBet ? 'Rilancia' : 'Punta', 'act-raise', openRaise));
     layoutFooter();
+  }
+  // pulsante "IN SITOUT": salta le prossime mani (paghi solo i bui) e si ritorna a giocare con lo stesso pulsante
+  function sitButton(me) {
+    const b = btn(me.sitOut ? '▶ TORNA A GIOCARE' : 'IN SITOUT', 'pre sitout-btn' + (me.sitOut ? ' on' : ''), () => { socket.emit('sitout', !me.sitOut); Sfx.click(); });
+    return b;
   }
   const waitEl = t => { const d = document.createElement('div'); d.className = 'wait'; d.textContent = t; return d; };
   // preselezioni: si scelgono prima del proprio turno e partono da sole
@@ -812,6 +821,8 @@
     opt('checkfold', 'Check/Passa');
     if (toCall <= 0) opt('check', 'Check');
     else opt('call', (toCall >= me.stack ? 'All-in ' : 'Chiama ') + fmt(toCall), toCall);
+    opt('fold', 'Passa');
+    act.appendChild(sitButton(me));
     const who = S.toAct >= 0 && S.seats[S.toAct] ? `Tocca a ${S.seats[S.toAct].name}` : '';
     const w = waitEl(who); w.classList.add('small'); act.appendChild(w);
   }
@@ -1265,6 +1276,31 @@
     };
   }
 
+  // ---- barra con codice e bui: verticale a sinistra, la si sposta trascinandola (doppio tocco: torna a sinistra) ----
+  (function () {
+    const el = document.querySelector('.topinfo'); if (!el) return;
+    const KEY = 'pta_infopos';
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    function place(x, y) {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      el.style.left = clamp(x, 0, innerWidth - w) + 'px'; el.style.top = clamp(y, 0, innerHeight - h) + 'px';
+    }
+    function home() { place(6, Math.round(innerHeight * .34)); }
+    function load() {
+      let p = null; try { p = JSON.parse(store.get(KEY, 'null')); } catch {}
+      if (p && typeof p.x === 'number') place(p.x * innerWidth, p.y * innerHeight); else home();
+    }
+    let drag = null;
+    el.addEventListener('pointerdown', e => { drag = { dx: e.clientX - el.offsetLeft, dy: e.clientY - el.offsetTop }; el.setPointerCapture(e.pointerId); el.classList.add('dragging'); });
+    el.addEventListener('pointermove', e => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); });
+    const end = () => { if (!drag) return; drag = null; el.classList.remove('dragging'); store.set(KEY, JSON.stringify({ x: el.offsetLeft / innerWidth, y: el.offsetTop / innerHeight })); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', () => { store.set(KEY, 'null'); home(); });
+    window.addEventListener('resize', load);
+    new MutationObserver(load).observe(el, { childList: true, subtree: true, characterData: true });
+    load();
+  })();
+
   // ---- chipleader del momento (si aggiorna a ogni mano, non durante la mano) ----
   let leaderCache = -1, leaderHand = -1;
   function leaderSeat() {
@@ -1287,7 +1323,9 @@
   function fxSize() { const d = Math.min(2, devicePixelRatio || 1); fxc.width = innerWidth * d; fxc.height = innerHeight * d; cx2.setTransform(d, 0, 0, d, 0, 0); }
   window.addEventListener('resize', () => { if (raf) fxSize(); });
   const spawn = {
-    money: () => parts.push({ k: 'emoji', t: pick(MONEY), x: rnd(0, innerWidth), y: -30, vx: rnd(-25, 25), vy: rnd(150, 270), s: rnd(18, 32), a: rnd(0, 6.3), va: rnd(-3, 3), ph: rnd(0, 6.3) }),
+    money: () => parts.push(Math.random() < .5
+      ? { k: 'coin', x: rnd(0, innerWidth), y: -30, vx: rnd(-25, 25), vy: rnd(170, 300), r: rnd(9, 15), ph: rnd(0, 6.3), sp: rnd(4, 9) }
+      : { k: 'note', x: rnd(0, innerWidth), y: -30, vx: rnd(-30, 30), vy: rnd(120, 220), w: rnd(34, 48), a: rnd(-.6, .6), va: rnd(-1.6, 1.6), ph: rnd(0, 6.3) }),
     confetti: () => parts.push({ k: 'conf', c: pick(COLS), x: rnd(0, innerWidth), y: -10, vx: rnd(-30, 30), vy: rnd(90, 210), w: rnd(6, 11), a: rnd(0, 6.3), va: rnd(-8, 8), ph: rnd(0, 6.3) }),
     streamer: () => parts.push({ k: 'stream', c: pick(COLS), x: rnd(0, innerWidth), y: -20, vy: rnd(70, 140), len: rnd(90, 170), ph: rnd(0, 6.3), amp: rnd(8, 18) }),
     rocket: () => parts.push({ k: 'rocket', x: rnd(innerWidth * .12, innerWidth * .88), y: innerHeight + 10, vx: rnd(-40, 40), vy: -rnd(480, 680), ty: rnd(innerHeight * .12, innerHeight * .45), c: pick(COLS) }),
@@ -1307,6 +1345,20 @@
       let alive = true;
       if (q.k === 'emoji') { q.ph += dt * 2; q.x += (q.vx + Math.sin(q.ph) * 30) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 40;
         cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.font = q.s + 'px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText(q.t, 0, 0); cx2.restore(); }
+      else if (q.k === 'coin') { q.ph += dt * q.sp; q.x += q.vx * dt; q.y += q.vy * dt; alive = q.y < innerHeight + 30;
+        const sx = Math.abs(Math.cos(q.ph)) * .9 + .1;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.scale(sx, 1);
+        const g = cx2.createRadialGradient(-q.r * .3, -q.r * .3, 1, 0, 0, q.r); g.addColorStop(0, '#fff3a8'); g.addColorStop(.6, '#f2b705'); g.addColorStop(1, '#a86f00');
+        cx2.fillStyle = g; cx2.beginPath(); cx2.arc(0, 0, q.r, 0, 7); cx2.fill();
+        cx2.strokeStyle = '#8a5a00'; cx2.lineWidth = 1.5; cx2.beginPath(); cx2.arc(0, 0, q.r * .72, 0, 7); cx2.stroke();
+        cx2.fillStyle = '#8a5a00'; cx2.font = '700 ' + q.r + 'px sans-serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText('$', 0, 1); cx2.restore(); }
+      else if (q.k === 'note') { q.ph += dt * 2.2; q.x += (q.vx + Math.sin(q.ph) * 36) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 40;
+        const h = q.w * .48, sy = Math.abs(Math.cos(q.ph * .8)) * .75 + .25;
+        cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.scale(1, sy);
+        cx2.fillStyle = '#6fbf73'; cx2.strokeStyle = '#2f7d3a'; cx2.lineWidth = 2; cx2.beginPath(); cx2.roundRect(-q.w / 2, -h / 2, q.w, h, 3); cx2.fill(); cx2.stroke();
+        cx2.strokeStyle = 'rgba(255,255,255,.55)'; cx2.lineWidth = 1; cx2.strokeRect(-q.w / 2 + 4, -h / 2 + 4, q.w - 8, h - 8);
+        cx2.fillStyle = '#2f7d3a'; cx2.beginPath(); cx2.arc(0, 0, h * .28, 0, 7); cx2.fill();
+        cx2.fillStyle = '#d8f5da'; cx2.font = '700 ' + h * .4 + 'px sans-serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.fillText('$', 0, 1); cx2.restore(); }
       else if (q.k === 'conf') { q.ph += dt * 3; q.x += (q.vx + Math.sin(q.ph) * 40) * dt; q.y += q.vy * dt; q.a += q.va * dt; alive = q.y < innerHeight + 20;
         cx2.save(); cx2.translate(q.x, q.y); cx2.rotate(q.a); cx2.scale(1, Math.cos(q.a * 2)); cx2.fillStyle = q.c; cx2.fillRect(-q.w / 2, -q.w / 4, q.w, q.w / 2); cx2.restore(); }
       else if (q.k === 'stream') { q.y += q.vy * dt; q.ph += dt * 4; alive = q.y - q.len < innerHeight;
@@ -1344,13 +1396,13 @@
     $('finalBanner').hidden = !(final && !ch);
     if (!ch && !$('champ').hidden) closeChamp();
     $('spots').hidden = !(final || ch);                                     // riflettori sul tavolo fino alla fine della partita
-    if (final && !finalOn) { finalOn = true; if (!first) { Sfx.gong(); moneyRain(10); } }
+    if (final && !finalOn) { finalOn = true; if (!first) { Sfx.gong(); moneyRain(15); } }
     else if (!final) finalOn = false;
     const key = ch ? S.code + '|' + ch.name + '|' + S.handNo : '';
     if (ch && champKey !== key) {
       champKey = key;
       if (!first) {
-        $('champName').textContent = ch.name.toUpperCase(); $('champ').hidden = false; Sfx.fanfare(); celebrate(16);
+        $('champName').textContent = ch.name.toUpperCase(); $('champ').hidden = false; Sfx.triumph(); celebrate(16);
         clearTimeout(champTimer); champTimer = setTimeout(closeChamp, 22000);
       }
     } else if (!ch) champKey = '';
