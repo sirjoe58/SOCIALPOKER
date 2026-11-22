@@ -1,7 +1,7 @@
 {
   "name": "poker-tra-amici",
   "productName": "Poker tra Amici",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "description": "Texas Hold'em tra amici, su invito",
   "author": "Sergio Mantovani",
   "main": "main.js",
@@ -44,7 +44,14 @@
       ],
       "category": "public.app-category.card-games",
       "icon": "icon.png",
-      "identity": "-"
+      "identity": "-",
+      "hardenedRuntime": true,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "SOCIALPOKER usa la videocamera per la videochat al tavolo.",
+        "NSMicrophoneUsageDescription": "SOCIALPOKER usa il microfono per la videochat al tavolo."
+      }
     },
     "dmg": {
       "artifactName": "PokerTraAmici-Mac.${ext}"

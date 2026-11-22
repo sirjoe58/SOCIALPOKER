@@ -361,7 +361,16 @@
     if (VC.local || S.you < 0) return;
     try {
       VC.local = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch (e) { toast('Non riesco ad accendere videocamera e microfono: controlla i permessi.'); return; }
+    } catch (e) {
+      const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+      const negato = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      const manca = e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError');
+      if (manca) toast('Non trovo una videocamera o un microfono collegati.');
+      else if (negato && mac) toast('Permesso negato: apri Impostazioni di Sistema → Privacy e sicurezza → Fotocamera (e Microfono) e attiva SOCIALPOKER o il browser, poi riavvia l\'app.');
+      else if (negato) toast('Permesso negato: consenti videocamera e microfono nelle impostazioni del telefono o del browser.');
+      else toast('Non riesco ad accendere videocamera e microfono: controlla i permessi.');
+      return;
+    }
     VC.on = true; vcVideo(S.you, VC.local, true);
     socket.emit('vc:on'); render();
   }
