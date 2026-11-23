@@ -863,3 +863,55 @@ body { background-color: #070914; }
 .seat.compact .seat-throw, .seat.compact .seat-cam { width: 20px !important; height: 20px !important; font-size: 10px !important; }
 @media (min-width: 900px) { .actions { width: 360px !important; } .raise { width: 360px !important; } }
 @media (orientation: portrait) { .table { height: min(57vh, 116vw, calc(100% - 132px)) !important; width: min(80vw, 150vh * 0.58); } }
+
+/* ===== v1.17: aspetto ispirato a PokerStars (grafica, tavolo, carte, colori, animazioni) =====
+   NON toccano: scritte sul panno, barra codice/bui/timer (.topinfo), chipleader (.leader) */
+/* tavolo: sponda scura con zigrinatura, panno verde piatto e luminoso */
+.table { background: linear-gradient(180deg, #2b2c31 0%, #141417 60%, #08080a 100%) !important;
+  box-shadow: 0 22px 50px rgba(0,0,0,.7), inset 0 2px 1px rgba(255,255,255,.14), inset 0 -8px 16px rgba(0,0,0,.75) !important; }
+.table::before { content: ''; position: absolute; inset: 1.2%; border-radius: inherit; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, transparent 1px 5px); -webkit-mask: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 94%, #000 95%); mask: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 94%, #000 95%); opacity: .6; }
+.felt { box-shadow: 0 0 0 3px #060607, 0 0 0 4px #3b3c42, inset 0 0 36px rgba(0,0,0,.38), inset 0 6px 22px rgba(0,0,0,.18) !important; }
+
+/* targhette dei giocatori: pillola scura, nome sopra e fiches sotto */
+.plate { background: linear-gradient(180deg, #0c0c0e 0 52%, #2a2b30 52% 100%) !important; border: 1px solid rgba(255,255,255,.14) !important; border-radius: 999px !important; box-shadow: 0 4px 10px rgba(0,0,0,.6) !important; }
+.seat .nm { color: #cfd2d8; font-weight: 600; } .seat .st { color: #fff; font-weight: 700; }
+.seat.turn .plate { box-shadow: 0 0 0 2px #ffd54a, 0 0 14px rgba(255,213,74,.55), 0 4px 10px rgba(0,0,0,.6) !important; }
+.ava img, .vc-video { border: 3px solid #0b0b0d !important; box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 4px 10px rgba(0,0,0,.65) !important; }
+
+/* carte: bianche piatte, valore grande in alto a sinistra, seme sotto, grande seme a lato */
+.card { background: #fff !important; border-radius: 5px !important; box-shadow: 0 2px 6px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.18) !important; color: #101114; }
+.card.red { color: #d3101c; }
+.card::after { opacity: .92 !important; }
+.card.back { background: #b9333f !important; border: 2px solid #f4eaea !important; border-radius: 5px !important;
+  background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.28) 0 14%, transparent 15%), repeating-linear-gradient(45deg, rgba(255,255,255,.1) 0 3px, transparent 3px 7px) !important; }
+.seat .hole .card.back { box-shadow: 0 2px 5px rgba(0,0,0,.55) !important; }
+.board { gap: 4px !important; }
+.board .card { width: 46px; height: 66px; font-size: 24px; }
+@media (max-width: 480px) { .board .card { width: 42px; height: 60px; font-size: 22px; } }
+@media (min-width: 900px) { .board .card { width: 54px; height: 76px; font-size: 28px; } .board .card i { font-size: 17px; } }
+
+/* piatto e puntate: pillole scure */
+.pot { background: rgba(8,10,12,.78) !important; border-radius: 12px !important; font-size: 13px !important; font-weight: 600 !important; padding: 2px 11px 2px 6px !important; min-height: 22px !important; }
+.bet, .chip-label { background: rgba(8,10,12,.78) !important; border-radius: 10px !important; }
+
+/* tasto mazziere rosso */
+.dbtn { background: #d4202c !important; color: #fff !important; border: 2px solid #fff !important; box-shadow: 0 2px 5px rgba(0,0,0,.6) !important; }
+
+/* pulsanti: rossi piatti; preselezioni come caselle sullo sfondo */
+.btn.act-fold, .btn.act-call, .btn.act-raise, .btn.act-show { background: linear-gradient(180deg, #d3141f 0%, #b30f19 100%) !important; border: 1px solid #ee4651 !important; border-radius: 3px !important; box-shadow: 0 1px 0 #4d0610 !important; text-shadow: none !important; font-weight: 700 !important; transition: filter .12s, transform .08s; }
+.btn.act-fold:hover, .btn.act-call:hover, .btn.act-raise:hover, .btn.act-show:hover { filter: brightness(1.12); }
+.btn.act-fold:active, .btn.act-call:active, .btn.act-raise:active, .btn.act-show:active { transform: translateY(1px) scale(.99); }
+.btn.pre { background: transparent !important; border: 0 !important; box-shadow: none !important; color: #d6d9e0; text-align: left; justify-content: flex-start; font-weight: 400 !important; }
+.btn.pre.on { background: transparent !important; color: #fff; box-shadow: none !important; }
+.btn.pre.on::before { color: #ff4655; }
+.presets button { border-radius: 3px !important; background: #b30f19 !important; }
+
+/* animazioni: carte che arrivano dal mazzo, pulsazione sul giocatore di turno, vincitore luminoso */
+@keyframes deal { from { transform: translate(0,-26px) rotate(-10deg) scale(.7); opacity: 0; } 60% { opacity: 1; } }
+.card.deal { animation: deal .38s cubic-bezier(.2,.8,.3,1) both !important; }
+@keyframes ps-turn { 0%,100% { box-shadow: 0 0 0 2px #ffd54a, 0 0 8px rgba(255,213,74,.4), 0 4px 10px rgba(0,0,0,.6); } 50% { box-shadow: 0 0 0 2px #ffd54a, 0 0 20px rgba(255,213,74,.85), 0 4px 10px rgba(0,0,0,.6); } }
+.seat.turn .plate { animation: ps-turn 1.4s ease-in-out infinite; }
+@keyframes ps-win { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35) drop-shadow(0 0 8px #9dff9d); } }
+.seat.winner .plate { animation: ps-win 1s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .seat.turn .plate, .seat.winner .plate { animation: none; } }

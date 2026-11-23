@@ -29,13 +29,13 @@
 
   // ---------- temi ----------
   const FELTS = {
-    verde: ['Verde classico', '#1f7a43', '#0b3f22'], blu: ['Blu notte', '#2a63ad', '#0e2a52'],
+    verde: ['Verde classico', '#1e9a3c', '#0b5f21'], blu: ['Blu notte', '#2a63ad', '#0e2a52'],
     bordeaux: ['Bordeaux', '#8c2a3a', '#420d18'], viola: ['Viola', '#64399a', '#28123f'],
     rosso: ['Rosso', '#b0282d', '#520d10'], petrolio: ['Petrolio', '#16767c', '#07363a'],
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
-    sala: ['Sala poker', 'radial-gradient(ellipse 85% 60% at 50% 42%, #2b3058 0%, #151a36 52%, #070914 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 1px, transparent 1px 46px), repeating-linear-gradient(-45deg, rgba(255,255,255,.028) 0 1px, transparent 1px 46px)'],
+    sala: ['Sala poker', 'radial-gradient(ellipse 90% 65% at 50% 38%, #2a2c42 0%, #16172a 52%, #07080e 100%), repeating-linear-gradient(35deg, rgba(255,255,255,.035) 0 1px, transparent 1px 64px), repeating-linear-gradient(-35deg, rgba(255,255,255,.035) 0 1px, transparent 1px 64px)'],
     royal: ['Royal', 'radial-gradient(ellipse 85% 50% at 50% 0%, rgba(212,32,47,.38), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 42%, #2a0a10 0%, #12060a 56%, #050203 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 24px)'],
     tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
     spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
@@ -359,16 +359,22 @@
   }
   async function vcStart() {
     if (VC.local || S.you < 0) return;
-    try {
-      VC.local = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch (e) {
-      const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
-      const negato = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
-      const manca = e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError');
-      if (manca) toast('Non trovo una videocamera o un microfono collegati.');
-      else if (negato && mac) toast('Permesso negato: apri Impostazioni di Sistema → Privacy e sicurezza → Fotocamera (e Microfono) e attiva SOCIALPOKER o il browser, poi riavvia l\'app.');
-      else if (negato) toast('Permesso negato: consenti videocamera e microfono nelle impostazioni del telefono o del browser.');
-      else toast('Non riesco ad accendere videocamera e microfono: controlla i permessi.');
+    const tries = [
+      { video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } },
+      { video: true, audio: true },          // senza vincoli
+      { video: true, audio: false },         // solo video (microfono mancante o occupato)
+    ];
+    let err = null;
+    for (const c of tries) {
+      try { VC.local = await navigator.mediaDevices.getUserMedia(c); err = null; break; }
+      catch (e) { err = e; if (e && e.name === 'NotAllowedError') break; }
+    }
+    if (!VC.local) {
+      const n = err && err.name;
+      toast(n === 'NotAllowedError' ? 'Permesso negato: consenti videocamera e microfono per questa app nelle impostazioni del telefono/computer, poi riprova.'
+        : n === 'NotFoundError' ? 'Non trovo nessuna videocamera o microfono su questo dispositivo.'
+        : n === 'NotReadableError' ? 'La videocamera è usata da un altro programma: chiudilo e riprova.'
+        : 'Non riesco ad accendere la videocamera' + (n ? ' (' + n + ')' : '') + '.');
       return;
     }
     VC.on = true; vcVideo(S.you, VC.local, true);
@@ -816,7 +822,9 @@
         let ox = -dx, oy = -dy;                                    // verso l'esterno del tavolo
         if (Math.abs(oy) > 0.75) { ox = (pos.x >= g.cx ? 1 : -1) * 0.95; oy = Math.sign(oy) * 0.25; }   // posti in alto/in basso: di lato
         const ol = Math.hypot(ox, oy) || 1; ox /= ol; oy /= ol;
-        el.style.setProperty('--lx', Math.round(ox * 48) + 'px'); el.style.setProperty('--ly', Math.round(oy * 52) + 'px');
+        const trc = $('table').getBoundingClientRect(), axp = trc.left + pos.x;          // il gruppo resta sempre dentro lo schermo
+        const lxv = Math.max(44 - axp, Math.min(innerWidth - 44 - axp, ox * 48));
+        el.style.setProperty('--lx', Math.round(lxv) + 'px'); el.style.setProperty('--ly', Math.round(oy * 52) + 'px');
         const ld = document.createElement('div'); ld.className = 'leader'; ld.setAttribute('aria-label', p.name + ' è il chipleader');
         ld.innerHTML = '<i class="l-ribbon">CHIPLEADER</i><i class="l-halo"></i><b class="l-ang a1">👼</b><b class="l-ang a2">👼</b><b class="l-ang a3">👼</b>';
         el.appendChild(ld);
