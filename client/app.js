@@ -35,7 +35,7 @@
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
-    sala: ['Sala poker', 'radial-gradient(ellipse 90% 65% at 50% 38%, #2a2c42 0%, #16172a 52%, #07080e 100%), repeating-linear-gradient(35deg, rgba(255,255,255,.035) 0 1px, transparent 1px 64px), repeating-linear-gradient(-35deg, rgba(255,255,255,.035) 0 1px, transparent 1px 64px)'],
+    sala: ['Sala poker', 'radial-gradient(ellipse 90% 70% at 50% 40%, #1b1d21 0%, #0f1012 60%, #08090a 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 44px), repeating-linear-gradient(-45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 44px)'],
     royal: ['Royal', 'radial-gradient(ellipse 85% 50% at 50% 0%, rgba(212,32,47,.38), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 42%, #2a0a10 0%, #12060a 56%, #050203 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 24px)'],
     tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
     spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
@@ -545,7 +545,7 @@
     lines.forEach(line => {
       const seat = seatByLine(line);
       if (/^— Mano n/.test(line)) { badges.clear(); later(Sfx.deal); }
-      else if (/ passa$/.test(line)) { badge(seat, 'Passa', 'fold'); later(Sfx.fold); }
+      else if (/ passa$/.test(line)) { badge(seat, 'Passa', 'fold'); flyFold(seat); later(Sfx.fold); }
       else if (/ fa check$/.test(line)) { badge(seat, 'Check'); later(Sfx.check); }
       else if (/ mostra /.test(line)) { later(Sfx.flip); }
       else if (/^All-in: si scoprono/.test(line)) { later(() => { Sfx.flip(); setTimeout(Sfx.flip, 120); setTimeout(Sfx.flip, 240); }); toast('All-in: carte scoperte'); }
@@ -642,10 +642,33 @@
     const n = Math.min(5, 1 + Math.floor(Math.log10(Math.max(1, amount)) * 1.4));
     for (let k = 0; k < n; k++) {
       const c = document.createElement('span'); c.className = 'chip';
-      c.style.setProperty('--c', CHIP_COLORS[(k + Math.floor(amount / 7)) % CHIP_COLORS.length]);
+      c.style.setProperty('--c', amount >= 100 ? '#17181b' : amount >= 25 ? '#1e9a44' : amount >= 10 ? '#2471a3' : '#c0392b');   // verde 25/50, nero 100+
       c.style.top = -k * 3 + 'px'; s.appendChild(c);
     }
     return s;
+  }
+
+  // ---------- animazioni stile PokerStars: fiches che scivolano, carte nel muck, vincita ----------
+  let prevBets = {}, dealtHand = 0, prevBetHand = 0;
+  function tableLayer() { return $('table'); }
+  function potXY() {
+    const g = geometry(), w = $('seats').getBoundingClientRect(), p = $('pot').getBoundingClientRect();
+    return p.width ? { x: p.left - w.left + p.width / 2, y: p.top - w.top + p.height / 2 } : { x: g.cx, y: g.cy };
+  }
+  function flyEl(node, from, to, o = {}) {
+    const e = document.createElement('div'); e.className = 'fly'; e.style.left = from.x + 'px'; e.style.top = from.y + 'px';
+    e.appendChild(node); tableLayer().appendChild(e);
+    const a = e.animate([{ transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1 }, { transform: `translate(calc(-50% + ${to.x - from.x}px), calc(-50% + ${to.y - from.y}px)) scale(${o.scale || .85}) rotate(${o.rot || 0}deg)`, opacity: o.fade ? 0 : 1 }],
+      { duration: o.ms || 650, delay: o.delay || 0, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' });
+    a.onfinish = () => e.remove();
+  }
+  function flyChips(from, to, amount, o) { flyEl(chipStack(amount), from, to, o); }
+  // carte di chi passa: scivolano verso il centro e svaniscono
+  function flyFold(seat) {
+    if (!S || !S.seats[seat]) return;
+    const g = geometry(), a = seatXY(seat, g, 1.0), c = document.createElement('div'); c.className = 'fold-ghost';
+    c.append(cardEl('??'), cardEl('??'));
+    flyEl(c, a, { x: a.x + (g.cx - a.x) * .45, y: a.y + (g.cy - a.y) * .45 }, { ms: 750, fade: true, rot: -12, scale: .8 });
   }
 
   function render() {
@@ -685,7 +708,8 @@
       const sh = S.seats[w] && S.seats[w].shown; if (sh) sh.cards.forEach(c => winCards.add(c));
     }));
     const b = $('board'); b.innerHTML = '';
-    S.board.forEach((c, i) => b.appendChild(cardEl(c, (i >= prevBoard ? 'deal' : '') + (winCards.size ? (winCards.has(c) ? ' win' : ' dim') : ''))));
+    S.board.forEach((c, i) => b.appendChild(cardEl(c, (i >= prevBoard ? 'flip' : '') + (winCards.size ? (winCards.has(c) ? ' win' : ' dim') : ''))));
+    b.querySelectorAll('.card.flip').forEach((e, k) => { e.style.animationDelay = k * 130 + 'ms'; });
     prevBoard = S.board.length;
     $('result').textContent = S.result ? S.result.pots.map((p, k) => {
       const names = p.winners.map(w => S.seats[w] ? S.seats[w].name : '?').join(' e ');
@@ -785,6 +809,8 @@
     const meSeat = S.you >= 0 ? S.seats[S.you] : null, myKey = meSeat ? meSeat.cards.join() : '';
     const myDeal = myKey !== prevSeatCards; prevSeatCards = myKey;
     if (newResult) resultShown = S.handNo;
+    const freshDeal = S.phase !== 'waiting' && S.handNo && S.handNo !== dealtHand; if (freshDeal) dealtHand = S.handNo;
+    let dealIdx = 0;
     const lead = leaderSeat();
     S.seats.forEach((p, i) => {
       if (!p) return;
@@ -845,14 +871,22 @@
         el.classList.add('has-cards');
         const c = document.createElement('div'); c.className = 'hole' + (i === S.you ? ' mine' : '');
         const dim = p.inHand && p.folded && S.phase !== 'waiting';
-        p.cards.forEach(cc => c.appendChild(cardEl(cc, (dim ? 'dim' : '') + (winCards.size && winCards.has(cc) ? ' win' : '') + (i === S.you && myDeal ? ' deal' : ''))));
+        p.cards.forEach((cc, ci) => {
+          const ce = cardEl(cc, (dim ? 'dim' : '') + (winCards.size && winCards.has(cc) ? ' win' : '') + ((i === S.you && myDeal) || freshDeal ? ' deal' : ''));
+          if (freshDeal || (i === S.you && myDeal)) {            // le carte partono dal centro/mazziere e volano al giocatore
+            ce.style.setProperty('--dx', Math.round(g.cx - pos.x) + 'px'); ce.style.setProperty('--dy', Math.round(g.cy - pos.y) + 'px');
+            ce.style.animationDelay = (dealIdx * 70 + ci * 40) + 'ms';
+          }
+          c.appendChild(ce);
+        });
+        dealIdx++;
         el.appendChild(c);
       }
       const bd = badges.get(i);
       if (bd && bd.until > Date.now() && !winners.has(i)) { const x = document.createElement('div'); x.className = 'badge ' + (bd.cls || ''); x.textContent = bd.text; el.appendChild(x); }
       if (newResult && winners.has(i)) {
         const amt = S.result.pots.filter(q => q.winners.includes(i)).reduce((a, q) => a + Math.floor(q.amount / q.winners.length), 0);
-        const gn = document.createElement('div'); gn.className = 'gain'; gn.textContent = '+' + fmt(amt); el.appendChild(gn);
+        const gn = document.createElement('div'); gn.className = 'gain'; gn.textContent = 'Vinto ' + fmt(amt); el.appendChild(gn);
       }
       wrap.appendChild(el);
       if (S.dealer === i && S.handNo) {
@@ -865,10 +899,23 @@
         const bp = seatXY(i, g, matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4);   // puntate verso il piatto, oltre le scritte del panno
         const bet = document.createElement('div'); bet.className = 'bet';
         bet.style.left = bp.x + 'px'; bet.style.top = bp.y + 'px';
+        if (p.bet > (prevBets[i] || 0)) { bet.classList.add('slide'); bet.style.setProperty('--bx', Math.round(pos.x - bp.x) + 'px'); bet.style.setProperty('--by', Math.round(pos.y - bp.y) + 'px'); }
         bet.append(chipStack(p.bet), document.createTextNode(fmt(p.bet)));
         wrap.appendChild(bet);
       }
     });
+    // fine giro: le puntate convergono nel piatto; a fine mano il piatto scivola dal vincitore
+    const pxy = potXY(), bpos = matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4;
+    if (newResult) {
+      let k = 0;
+      winners.forEach(w => {
+        const amt = S.result.pots.filter(q => q.winners.includes(w)).reduce((a, q) => a + Math.floor(q.amount / q.winners.length), 0);
+        if (amt > 0 && S.seats[w]) flyChips(pxy, seatXY(w, g, 1.0), amt, { ms: 800, delay: 250 + (k++) * 120, scale: 1 });
+      });
+    } else {
+      Object.keys(prevBets).forEach(k => { const i = +k; if (prevBets[i] > 0 && !((S.seats[i] || {}).bet > 0) && S.seats[i] && S.handNo === prevBetHand) flyChips(seatXY(i, g, bpos), pxy, prevBets[i], { ms: 520 }); });
+    }
+    prevBets = {}; S.seats.forEach((p, i) => { if (p && p.bet > 0) prevBets[i] = p.bet; }); prevBetHand = S.handNo;
     bubbles.forEach((b, name) => showBubble(name, b.text, b.until));
     renderFeltPrint();
   }

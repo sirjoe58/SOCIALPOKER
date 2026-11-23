@@ -915,3 +915,56 @@ body { background-color: #070914; }
 @keyframes ps-win { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35) drop-shadow(0 0 8px #9dff9d); } }
 .seat.winner .plate { animation: ps-win 1s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .seat.turn .plate, .seat.winner .plate { animation: none; } }
+
+/* ===== v1.18: specifiche "PokerStars" (sfondo, tavolo in pelle, fiches clay, mazzo a 4 colori, HUD, animazioni) ===== */
+html, body { background-color: #0f1012; }
+/* sponda imbottita in pelle grigio scuro con sottile filetto chiaro all'interno */
+.table { background: radial-gradient(ellipse 100% 100% at 50% 18%, #4a4d53 0%, #2c2e33 42%, #17181b 100%) !important;
+  box-shadow: 0 24px 54px rgba(0,0,0,.75), inset 0 3px 2px rgba(255,255,255,.2), inset 0 -10px 20px rgba(0,0,0,.7) !important; }
+.table::before { background: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px) !important; -webkit-mask: none !important; mask: none !important; opacity: 1 !important; inset: 0 !important; }
+.felt { box-shadow: 0 0 0 2px rgba(255,255,255,.34), 0 0 0 4px #0a0a0b, inset 0 0 44px rgba(0,0,0,.5), inset 0 6px 22px rgba(0,0,0,.2) !important; }
+.felt::before { opacity: .55; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px) !important; }
+
+/* HUD: pillola #1E2022 con bordo sottile, nome bianco, fiches verde chiaro */
+.plate { background: #1e2022 !important; border: 1px solid rgba(255,255,255,.2) !important; }
+.seat .nm { color: #fff !important; font-weight: 600; } .seat .st { color: #a8f0b4 !important; }
+/* badge di stato */
+.badge { background: #fff; color: #17181b; border-radius: 10px; }
+.badge.fold { background: #6b6e75; color: #fff; } .badge.raise { background: #f2b705; color: #2a1c00; } .badge.allin { background: #c1121f; color: #fff; }
+
+/* fiches clay: bordo con intarsi bianchi */
+.chip { background: radial-gradient(circle, var(--c, #c0392b) 0 46%, rgba(255,255,255,.92) 47% 52%, var(--c, #c0392b) 53% 100%) !important; box-shadow: 0 2px 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.35) !important; }
+.chip::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(255,255,255,.95) 0 14deg, transparent 14deg 45deg); -webkit-mask: radial-gradient(circle, transparent 64%, #000 66%); mask: radial-gradient(circle, transparent 64%, #000 66%); }
+
+/* mazzo a 4 colori: cuori rossi, picche nere, quadri blu, fiori verdi */
+.card.s-h { color: #d3101c !important; } .card.s-s { color: #101114 !important; }
+.card.s-d { color: #1a5fd0 !important; } .card.s-c { color: #12873a !important; }
+.card.red:not(.s-d) { color: #d3101c; }
+
+/* bottone dealer: bianco con bordo nero e D nera */
+.dbtn { background: #fff !important; color: #000 !important; border: 2.5px solid #000 !important; font-weight: 900 !important; }
+
+/* pulsanti d'azione cremisi */
+.btn.act-fold, .btn.act-call, .btn.act-raise, .btn.act-show { background: #a61c1c !important; border: 1px solid #d24a4a !important; }
+.presets button { background: #a61c1c !important; }
+.btn.pre::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 1.5px solid #cfd2d8; border-radius: 2px; vertical-align: -1px; }
+.btn.pre.on::before { background: #a61c1c; border-color: #ff6a6a; }
+
+/* ---- animazioni ---- */
+/* 1. carte distribuite dal centro verso i giocatori */
+@keyframes deal { from { transform: translate(var(--dx, 0px), var(--dy, -26px)) rotate(-24deg) scale(.45); opacity: 0; } 15% { opacity: 1; } }
+.card.deal { animation: deal .55s cubic-bezier(.2,.8,.25,1) backwards !important; }
+/* 2. carte comuni: flip 3D con leggero scorrimento */
+.board { perspective: 700px; }
+@keyframes flip { from { transform: rotateY(90deg) translateY(-14px); opacity: .2; } 55% { opacity: 1; } to { transform: rotateY(0) translateY(0); } }
+.card.flip { animation: flip .5s ease-out backwards; backface-visibility: hidden; }
+/* 3. puntate: la fiche scivola dal giocatore al tavolo; poi converge nel piatto */
+@keyframes betslide { from { transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, 0px))) scale(.7); opacity: .2; } to { transform: translate(-50%, -50%); opacity: 1; } }
+.bet.slide { animation: betslide .5s cubic-bezier(.25,.8,.3,1) both; }
+.fly { position: absolute; z-index: 9; pointer-events: none; display: flex; align-items: center; will-change: transform, opacity; }
+.fold-ghost { display: flex; gap: 0; } .fold-ghost .card { width: 22px; height: 31px; } .fold-ghost .card:first-child { transform: rotate(-8deg); } .fold-ghost .card:last-child { transform: rotate(8deg); margin-left: -6px; }
+/* 4. vincita: bagliore dorato/verde sul box e testo "Vinto N" */
+@keyframes ps-win { 0%,100% { box-shadow: 0 0 0 2px #7dff9a, 0 0 10px rgba(125,255,154,.5), 0 4px 10px rgba(0,0,0,.6); } 50% { box-shadow: 0 0 0 3px #ffd54a, 0 0 26px rgba(255,213,74,.95), 0 4px 10px rgba(0,0,0,.6); } }
+.seat.winner .plate { animation: ps-win 1s ease-in-out infinite !important; }
+.gain { font-size: 15px; color: #7dff9a; text-shadow: 0 1px 4px rgba(0,0,0,.9); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .card.flip, .bet.slide, .fly { animation: none !important; } }

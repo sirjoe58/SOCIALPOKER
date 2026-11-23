@@ -36,6 +36,11 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.18
+- Aspetto secondo le specifiche allegate: sfondo antracite #0F1012 con rombi, sponda in pelle grigia con filetto chiaro, fiches clay (verde 25/50, nero 100+), mazzo a 4 colori (cuori rossi, picche nere, quadri blu, fiori verdi), bottone dealer bianco, targhette #1E2022, pulsanti cremisi, caselle per le pre-azioni.
+- Animazioni: carte distribuite dal centro, flip 3D delle carte comuni, fiches che scivolano al tavolo e poi nel piatto, piatto che va al vincitore con bagliore e "Vinto N", carte di chi passa che svaniscono verso il centro.
+- Suono del "passa" ora è un fruscio morbido; le altre funzioni e le scritte sul tavolo sono invariate.
+
 ## Novità 1.17 (1.17.1: lo striscione del chipleader resta sempre dentro lo schermo del telefono)
 - Nuovo aspetto ispirato a PokerStars: sponda scura zigrinata, panno verde piatto e luminoso, targhette a pillola, carte bianche piatte con valore grande, dorsi rossi, piatto e puntate a pillola, pulsanti rossi piatti, preselezioni come caselle, nuove animazioni (carte dal mazzo, turno che pulsa, vincitore luminoso).
 - Invariati: scritte sul panno, barra codice/bui/timer, chipleader e tutte le funzioni.

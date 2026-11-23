@@ -72,7 +72,7 @@ window.Sfx = (() => {
       tone({ type: 'sine', f0: 190, f1: 95, t: 0.13, dur: 0.09, vol: 0.45 }); noise({ t: 0.13, dur: 0.04, vol: 0.18, from: 900, to: 400 });
     },
     // passa: fischietto che scende (slide whistle)
-    fold() { tone({ type: 'sine', f0: 1400, f1: 260, dur: 0.45, vol: 0.18, curve: 'lin', vib: 18, vibRate: 9 }); },
+    fold() { noise({ dur: 0.34, vol: 0.28, from: 4200, to: 500, q: 0.7 }); noise({ t: 0.08, dur: 0.22, vol: 0.14, from: 2600, to: 380, q: 0.6 }); },
     // punta/rilancia: "boing" a molla
     raise() {
       tone({ type: 'sine', f0: 140, f1: 520, dur: 0.32, vol: 0.32, vib: 40, vibRate: 16 });
