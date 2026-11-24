@@ -1052,3 +1052,9 @@ body { font-family: Georgia, 'Times New Roman', serif; }
 /* animazioni tavolo spente */
 html.noanim .card.deal, html.noanim .card.flip, html.noanim .bet.slide, html.noanim .fly, html.noanim .seat.allin .ava img, html.noanim .seat.allin::after { animation: none !important; }
 html.noanim .fly { display: none !important; }
+
+/* microfono (solo voce) e, sotto, videocamera (videochat) */
+.seat-vid { top: 54px !important; }
+.seat.compact .seat-vid { top: 44px !important; }
+.vc-video { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); display: block; background: #000; }
+.seat.speaking .vc-video { border-color: #25b85b; box-shadow: 0 0 0 4px rgba(37,184,91,.45), 0 0 16px #25b85b; }

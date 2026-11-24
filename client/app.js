@@ -386,10 +386,15 @@
       el.classList.toggle('speaking', on);
     });
   }, 150);
-  async function vcStart() {
+  async function vcStart(cam) {
     if (VC.local || S.you < 0) return;
-    const tries = [
-      { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+    const A = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const tries = cam ? [
+      { video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: A },
+      { video: true, audio: true },          // senza vincoli
+      { video: true, audio: false },         // solo video (microfono mancante o occupato)
+    ] : [
+      { audio: A },
       { audio: true },          // senza vincoli
     ];
     let err = null;
@@ -405,19 +410,27 @@
         : 'Non riesco ad accendere il microfono' + (n ? ' (' + n + ')' : '') + '.');
       return;
     }
-    VC.on = true; vcVideo(S.you, VC.local, true);
+    VC.on = true; VC.cam = !!cam && VC.local.getVideoTracks().length > 0; vcVideo(S.you, VC.local, true);
     socket.emit('vc:on'); render();
   }
   function vcStop() {
     if (VC.local) VC.local.getTracks().forEach(t => t.stop());
-    VC.local = null; VC.on = false;
+    VC.local = null; VC.on = false; VC.cam = false;
     const v = VC.vids.get(S.you); if (v) { v.srcObject = null; v.remove(); VC.vids.delete(S.you); }
     [...VC.out.keys()].forEach(vcCloseOut);
     socket.emit('vc:off'); render();
   }
-  function vcToggle() { return VC.on ? vcStop() : vcStart(); }
+  // cam=false: solo voce · cam=true: videochat. Ritoccare lo stesso pulsante spegne; l'altro cambia modalità.
+  async function vcMode(cam) { const same = VC.on && !!VC.cam === !!cam; if (VC.on) vcStop(); if (!same) await vcStart(cam); }
   // mette il video al posto dell'avatar (chi non ha il video resta con l'avatar)
-  function vcAttach() { return false; }     // solo voce: l'avatar resta sempre
+  // con la videochat il video prende il posto dell'avatar; in sola voce (o senza segnale) resta l'avatar e l'audio va in un contenitore nascosto
+  function vcAttach(ava, seat, p) {
+    const v = VC.vids.get(seat), box = document.getElementById('vcAudio');
+    const show = !!(p.video && v && v.srcObject && (seat === S.you ? VC.cam : (v.srcObject.getVideoTracks().length > 0 && v.videoWidth > 0)));
+    if (!show) { if (v && box && v.parentNode !== box) box.appendChild(v); return false; }
+    ava.classList.add('has-video'); ava.appendChild(v); if (v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+    return true;
+  }
 
   // ---------- connessione ----------
   function connect() {
@@ -859,10 +872,14 @@
       plate.append(nm, st);
       el.append(ava, plate);
       if (i === S.you && navigator.mediaDevices && window.RTCPeerConnection) {
-        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'seat-cam' + (VC.on ? ' on' : ''); vb.textContent = VC.on ? '🎤' : '🔇';
-        vb.title = VC.on ? 'Microfono acceso: tocca per spegnerlo' : 'Tocca per accendere il microfono e parlare'; vb.setAttribute('aria-label', vb.title);
-        vb.addEventListener('click', e => { e.stopPropagation(); vcToggle(); });
+        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'seat-cam' + (VC.on && !VC.cam ? ' on' : ''); vb.textContent = VC.on && !VC.cam ? '🎤' : '🔇';
+        vb.title = VC.on && !VC.cam ? 'Microfono acceso: tocca per spegnerlo' : 'Tocca per accendere il microfono e parlare'; vb.setAttribute('aria-label', vb.title);
+        vb.addEventListener('click', e => { e.stopPropagation(); vcMode(false); });
         el.appendChild(vb);
+        const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'seat-cam seat-vid' + (VC.on && VC.cam ? ' on' : ''); cb.textContent = VC.on && VC.cam ? '📹' : '🎥';
+        cb.title = VC.on && VC.cam ? 'Videochat accesa: tocca per spegnerla' : 'Tocca per accendere la videochat (video e voce)'; cb.setAttribute('aria-label', cb.title);
+        cb.addEventListener('click', e => { e.stopPropagation(); vcMode(true); });
+        el.appendChild(cb);
       }
       if (i !== S.you && p.video) { const mi = document.createElement('div'); mi.className = 'seat-mic'; mi.textContent = '🎤'; el.appendChild(mi); }
       // pulsante ben visibile per lanciare un oggetto a questo giocatore

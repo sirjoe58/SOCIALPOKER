@@ -1,7 +1,7 @@
 {
   "name": "poker-tra-amici",
   "productName": "Poker tra Amici",
-  "version": "1.20.0",
+  "version": "1.20.1",
   "description": "Texas Hold'em tra amici, su invito",
   "author": "Sergio Mantovani",
   "main": "main.js",

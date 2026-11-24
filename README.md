@@ -36,9 +36,12 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.20.1
+- Sotto il microfono c'è di nuovo la videocamera: ognuno sceglie se parlare soltanto o fare videochat.
+
 ## Novità 1.20.0
 - Stile "Classico": sfondo crema, tavolo con bordo in legno e filetto dorato, targhette crema, tasti bordeaux.
-- Niente più videocamera: solo voce. Pulsante microfono accanto al proprio avatar (tocca per parlare/spegnere); chi parla ha l'anello verde.
+- Voce o videochat a scelta: pulsante microfono (solo voce) e sotto pulsante videocamera (video e voce) accanto al proprio avatar; chi parla ha l'anello verde.
 
 ## Novità 1.19.1
 - Il tavolo non si sposta più quando compaiono i pulsanti (altezza del piede fissa; su schermi larghi il pannello di rilancio galleggia sopra).
