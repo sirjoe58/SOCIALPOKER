@@ -1043,3 +1043,12 @@ body { font-family: Georgia, 'Times New Roman', serif; }
 #pot, #pot * { color: var(--wine) !important; text-shadow: none !important; }
 #myInfo, #myInfo * { color: var(--ink2) !important; text-shadow: none !important; } #myInfo .made { color: var(--wine) !important; }
 .raise-go .btn.brass { background: var(--wine) !important; color: var(--cream) !important; border: 2px solid var(--gold) !important; box-shadow: none !important; }
+
+/* all-in: alone di fuoco pulsante con braci */
+.seat.allin .ava img { animation: flame 0.9s ease-in-out infinite alternate; border-color: #ff7a1a !important; }
+@keyframes flame { from { box-shadow: 0 0 10px 2px #ff7a1a, 0 -6px 18px 4px rgba(255,200,40,.7); } to { box-shadow: 0 0 20px 6px #ff3b1f, 0 -12px 28px 8px rgba(255,120,20,.85); } }
+.seat.allin::after { content: '🔥'; position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-size: 22px; z-index: 6; animation: ember 1s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes ember { from { transform: translateX(-50%) translateY(0) scale(1); } to { transform: translateX(-50%) translateY(-6px) scale(1.2); } }
+/* animazioni tavolo spente */
+html.noanim .card.deal, html.noanim .card.flip, html.noanim .bet.slide, html.noanim .fly, html.noanim .seat.allin .ava img, html.noanim .seat.allin::after { animation: none !important; }
+html.noanim .fly { display: none !important; }

@@ -157,6 +157,14 @@
   const updCol4 = () => { const on = store.get('pta_4col', '0') === '1'; document.documentElement.classList.toggle('col4', on); $('col4Toggle').textContent = 'Mazzo a 4 colori: ' + (on ? 'attivo' : 'spento'); };
   $('col4Toggle').onclick = () => { store.set('pta_4col', store.get('pta_4col', '0') === '1' ? '0' : '1'); updCol4(); Sfx.click(); };
   updCol4();
+  const updFx = () => {
+    const an = store.get('pta_anim', '1') === '1', th = store.get('pta_thr', '1') === '1';
+    document.documentElement.classList.toggle('noanim', !an);
+    $('animToggle').textContent = 'Animazioni tavolo: ' + (an ? 'attive' : 'spente'); $('thrToggle').textContent = 'Lanciabili: ' + (th ? 'attivi' : 'spenti');
+  };
+  $('animToggle').onclick = () => { store.set('pta_anim', store.get('pta_anim', '1') === '1' ? '0' : '1'); updFx(); Sfx.click(); };
+  $('thrToggle').onclick = () => { store.set('pta_thr', store.get('pta_thr', '1') === '1' ? '0' : '1'); updFx(); Sfx.click(); };
+  updFx();
   $('soundToggle').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); };
   $('soundVol').oninput = e => Sfx.setVolume(e.target.value / 100);
   $('soundTest').onclick = () => { if (!Sfx.enabled) { Sfx.setEnabled(true); updSound(); } Sfx.demo(); };
@@ -840,7 +848,7 @@
       let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
       const el = document.createElement('div');
       el.className = 'seat' + (compact ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
-        + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '');
+        + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '') + (p.allIn && p.inHand && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? ' allin' : '');
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
       el.dataset.seat = i;
       const ava = document.createElement('div'); ava.className = 'ava'; if (!vcAttach(ava, i, p)) ava.appendChild(avImg(p.avatar));
@@ -1299,10 +1307,12 @@
     ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
     ['gelato', '🍦', '#ffc1d6'], ['anguria', '🍉', '#e0394a'], ['martello', '🔨', '#9aa7b5'], ['padella', '🍳', '#6b6f76'], ['ciabatta', '🩴', '#e0a526'],
     ['neve', '❄️', '#dff3ff'], ['cuore', '💘', '#ff4d7d'], ['caffe', '☕', '#6b4423'], ['razzo', '🚀', '#ff7a1a'], ['ragno', '🕷️', '#2a2a2a'],
+    ['sveglia', '⏰', '#ff5a3c'], ['fazzoletti', '🧻', '#ffffff'], ['ferro', '🧲', '#d4af37'], ['ghiaccio', '🧊', '#7fd6ff'], ['fuochi', '🎆', '#ff4fd8'],
   ];
   const throwInfo = Object.fromEntries(THROWS.map(([k, e, c]) => [k, { e, c }]));
   function closeThrowMenu() { $('throwMenu').hidden = true; }
   function openThrowMenu(seatEl, i) {
+    if (store.get('pta_thr', '1') !== '1') { toast('I lanciabili sono disattivati (Aspetto e suoni).'); return; }
     const target = S && S.seats[i]; if (!target) return;
     const m = $('throwMenu'); m.innerHTML = '';
     const h = document.createElement('div'); h.className = 'tm-head'; h.textContent = 'Lancia a ' + target.name;
@@ -1357,12 +1367,18 @@
     cuore:     { word: 'AWW!',   sound: 'chime',  bits: ['#ff4d7d', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
     caffe:     { word: 'SPLASH!', sound: 'splash', bits: ['#6b4423', '#c69c6d', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['♨️'] },
     razzo:     { word: 'FIUUU... BOOM!', sound: 'boom', bits: ['#ff7a1a', '#ffd54a', '#ff3b5c', '#ffffff'], stain: false, stuck: false, hit: 3, explode: 1, icons: ['🎆', '✨'] },
+    sveglia:   { word: 'DRIIIN! SVEGLIA!', sound: 'chime', bits: ['#ff5a3c', '#ffd54a', '#ffffff'], stain: false, stuck: true, hit: 3, icons: ['🔔', '⏰', '💢'] },
+    fazzoletti: { word: 'ATCIÙ!', sound: 'plop', bits: ['#ffffff', '#e8eef5'], stain: false, stuck: true, hit: 0, icons: ['🤧', '🤍', '🤍'] },
+    ferro:     { word: 'FORTUNA!', sound: 'chime', bits: ['#ffd54a', '#fff3b0', '#ffffff'], stain: false, stuck: true, hit: 0, icons: ['🍀', '✨', '🌟'] },
+    ghiaccio:  { word: 'BRRR!', sound: 'splash', bits: ['#7fd6ff', '#dff3ff', '#ffffff'], stain: true, stainColor: '#5ec4f2', stuck: true, hit: 2, icons: ['🧊', '💧', '❄️'] },
+    fuochi:    { word: 'EVVIVA!', sound: 'boom', bits: ['#ff4fd8', '#ffd54a', '#4cc9f0', '#7dff9a', '#ffffff'], stain: false, stuck: false, hit: 1, explode: 1, icons: ['🎆', '✨', '🎇'] },
     ragno:     { word: 'BRR!',   sound: 'plop',   bits: ['#2a2a2a', '#555555'],            stain: false, stuck: true, hit: 1, icons: ['🕸️', '😱'] },
   };
   const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
 
   // l'oggetto parte da chi lo lancia (che si vede bene: nome, anello e traiettoria) e colpisce l'altro giocatore con un effetto speciale
   function onThrow({ from, to, item, fromName, toName }) {
+    if (store.get('pta_thr', '1') !== '1') return;     // lanciabili disattivati: nessun lancio, né inviato né visto
     const info = throwInfo[item], fx = FX[item]; if (!info || !fx) return;
     const a = document.querySelector(`.seat[data-seat="${from}"] .ava`), b = document.querySelector(`.seat[data-seat="${to}"] .ava`);
     addChat({ sys: true, text: `${fromName} lancia ${info.e} a ${toName}` }, false);
