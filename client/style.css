@@ -997,3 +997,49 @@ html.col4 .card.s-d { color: #1a5fd0 !important; } html.col4 .card.s-c { color: 
 @media (min-width: 900px) { .raise:not(.badge) { position: absolute !important; right: 24px; bottom: 8px; z-index: 8; background: rgba(14,16,18,.96) !important; } }
 /* schermi bassi in orizzontale: carte comuni piu' piccole e un po' piu' in alto, per non toccare le tue carte */
 @media (orientation: landscape) and (max-height: 720px) { .board .card { width: 38px; height: 54px; font-size: 20px; } .board-wrap { transform: translateY(-18px); } }
+
+/* ===== v1.20: stile "Classico" (carta crema, legno, filetti dorati, tasti bordeaux) + solo voce ===== */
+:root { --gold: #d4af37; --cream: #fff8e1; --wine: #7a1f1f; --wood-a: #8a5a2b; --wood-b: #4e2f14; --ink2: #2b1a0e; }
+body { font-family: Georgia, 'Times New Roman', serif; }
+#home { background: radial-gradient(ellipse 90% 70% at 50% 40%, #3a2a1f 0%, #1a120c 60%, #0b0806 100%); }
+#game { color: var(--ink2); }
+#game .icon-btn { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
+.table { background: linear-gradient(180deg, var(--wood-a), var(--wood-b)) !important; box-shadow: 0 0 0 4px #2b1a0e, 0 14px 22px rgba(0,0,0,.4), inset 0 3px 3px rgba(255,255,255,.25) !important; }
+.table::before, .table::after { display: none !important; }
+.felt { background: radial-gradient(ellipse at 50% 40%, var(--felt-a), var(--felt-b) 80%) !important; box-shadow: 0 0 0 3px var(--gold), inset 0 0 50px rgba(0,0,0,.5) !important; }
+.felt::before { opacity: .25 !important; }
+.plate { background: var(--cream) !important; border: 2px solid var(--gold) !important; border-radius: 12px !important; box-shadow: 0 4px 8px rgba(0,0,0,.3) !important; }
+.seat .nm { color: var(--ink2) !important; font-weight: 700; } .seat .st { color: var(--wine) !important; font-weight: 800; }
+.seat.turn .plate { box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(212,175,55,.8) !important; }
+.ava img { border: 3px solid var(--gold) !important; background: var(--cream); }
+.seat.speaking .ava img { border-color: #25b85b !important; box-shadow: 0 0 0 4px rgba(37,184,91,.45), 0 0 16px #25b85b !important; }
+.pot, .bet { background: var(--cream) !important; color: var(--wine) !important; border: 2px solid var(--gold); text-shadow: none !important; }
+.bet { border-radius: 14px; padding: 1px 9px 1px 5px; }
+.card { border-radius: 6px !important; border: 1px solid #999 !important; }
+.card.back { background: repeating-linear-gradient(45deg, #7a1f1f 0 5px, #a02b2b 5px 10px) !important; border: 3px solid #fff8e1 !important; }
+.chip { background: radial-gradient(circle at 50% 50%, var(--c, #b3202a) 0 40%, rgba(255,248,225,.95) 41% 47%, var(--c, #b3202a) 48% 100%) !important; }
+.dbtn { background: var(--cream) !important; border: 3px solid var(--ink2) !important; }
+.badge { background: var(--cream); color: var(--ink2); border: 1.5px solid var(--gold); }
+.badge.fold { background: #8a8378; color: #fff; } .badge.raise { background: var(--gold) !important; color: var(--ink2) !important; } .badge.allin { background: var(--wine); color: #fff; }
+/* pulsanti */
+.btn.act-fold { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
+.btn.act-call, .btn.act-raise, .btn.act-show { background: var(--wine) !important; color: var(--cream) !important; border: 2px solid var(--gold) !important; }
+.presets button { background: #14532d !important; color: var(--cream) !important; border: 2px solid var(--gold) !important; border-radius: 8px !important; }
+.raise:not(.badge) { background: var(--cream) !important; border: 2px solid var(--gold) !important; }
+.raise .raise-top, .raise .raise-top span { color: var(--ink2) !important; } .raise-top output { color: var(--wine) !important; }
+.raise input[type=range] { accent-color: var(--wine) !important; }
+.btn.ghost { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
+.btn.pre { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
+.btn.pre.on { background: #f6e7b0 !important; }
+.me { background: transparent !important; } .my-info, .my-info * { color: var(--ink2); } .my-info .made { color: var(--wine) !important; }
+.sitout { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
+/* microfono */
+.seat-cam { width: 38px !important; height: 38px !important; font-size: 19px !important; left: -22px !important; top: 10px !important; background: var(--cream) !important; border: 3px solid var(--gold) !important; color: #000; }
+.seat-cam.on { background: #25b85b !important; border-color: #fff !important; animation: micp 1.1s infinite; }
+@keyframes micp { 50% { box-shadow: 0 0 0 9px rgba(37,184,91,.3); } }
+.seat.compact .seat-cam { width: 30px !important; height: 30px !important; font-size: 15px !important; }
+.seat-mic { position: absolute; right: -14px; top: 4px; z-index: 6; width: 22px; height: 22px; border-radius: 50%; background: var(--cream); border: 2px solid var(--gold); font-size: 12px; line-height: 18px; text-align: center; }
+.seat.speaking .seat-mic { background: #25b85b; }
+#pot, #pot * { color: var(--wine) !important; text-shadow: none !important; }
+#myInfo, #myInfo * { color: var(--ink2) !important; text-shadow: none !important; } #myInfo .made { color: var(--wine) !important; }
+.raise-go .btn.brass { background: var(--wine) !important; color: var(--cream) !important; border: 2px solid var(--gold) !important; box-shadow: none !important; }

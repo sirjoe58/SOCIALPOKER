@@ -29,13 +29,13 @@
 
   // ---------- temi ----------
   const FELTS = {
-    verde: ['Verde classico', '#1e9a3c', '#0b5f21'], blu: ['Blu notte', '#2a63ad', '#0e2a52'],
+    verde: ['Verde classico', '#2e8b57', '#14532d'], blu: ['Blu notte', '#2a63ad', '#0e2a52'],
     bordeaux: ['Bordeaux', '#8c2a3a', '#420d18'], viola: ['Viola', '#64399a', '#28123f'],
     rosso: ['Rosso', '#b0282d', '#520d10'], petrolio: ['Petrolio', '#16767c', '#07363a'],
     grafite: ['Grafite', '#4a4f57', '#16181b'], oro: ['Sabbia', '#a68a4e', '#4d3a17'],
   };
   const ENVS = {
-    sala: ['Sala poker', 'radial-gradient(ellipse 90% 70% at 50% 40%, #1b1d21 0%, #0f1012 60%, #08090a 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 44px), repeating-linear-gradient(-45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 44px)'],
+    sala: ['Classico', 'radial-gradient(ellipse 90% 70% at 50% 40%, #f8eed4 0%, #f3e7c9 55%, #e4d3a8 100%)'],
     royal: ['Royal', 'radial-gradient(ellipse 85% 50% at 50% 0%, rgba(212,32,47,.38), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 42%, #2a0a10 0%, #12060a 56%, #050203 100%), repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 24px)'],
     tramonto: ['Tramonto', 'radial-gradient(ellipse 70% 45% at 50% 100%, rgba(255,214,120,.55), transparent 70%), linear-gradient(180deg, #ff9966 0%, #ff6f91 48%, #845ec2 100%)'],
     spiaggia: ['Spiaggia', 'radial-gradient(circle at 85% 12%, #fff6c9 0 40px, rgba(255,246,201,.35) 41px 70px, transparent 71px), linear-gradient(180deg, #5ec4f2 0%, #a9e3fa 42%, #7fd1d8 58%, #f2dca6 72%, #e6c27f 100%)'],
@@ -287,8 +287,8 @@
   // "inn" = collegamenti da cui RICEVO il video degli altri; "out" = collegamenti con cui INVIO il mio
   function vcVideo(seat, stream, mine) {
     let v = VC.vids.get(seat);
-    if (!v) { v = document.createElement('video'); v.className = 'vc-video'; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); VC.vids.set(seat, v); }
-    if (stream && v.srcObject !== stream) v.srcObject = stream;
+    if (!v) { v = document.createElement('video'); v.className = 'vc-video'; { let box = document.getElementById('vcAudio'); if (!box) { box = document.createElement('div'); box.id = 'vcAudio'; box.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;overflow:hidden'; document.body.appendChild(box); } box.appendChild(v); } v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); VC.vids.set(seat, v); }
+    if (stream && v.srcObject !== stream) { v.srcObject = stream; vcMeter(seat, stream); }
     v.muted = !!mine || VC.muted;
     if (!v._ev) { v._ev = 1; ['loadedmetadata', 'playing', 'resize'].forEach(ev => v.addEventListener(ev, renderSoon)); }
     if (v.paused) { const pr = v.play && v.play(); if (pr && pr.catch) pr.catch(() => {}); }
@@ -360,12 +360,29 @@
     // chi esce dal tavolo: chiudo i collegamenti in uscita
     VC.out.forEach((pc, i) => { if (!S.seats[i]) vcCloseOut(i); });
   }
+  // chi sta parlando: anello verde sul giocatore (misura il volume di ogni flusso audio)
+  const VM = { ctx: null, m: new Map() };
+  function vcMeter(seat, stream) {
+    try {
+      if (!stream.getAudioTracks().length) return;
+      VM.ctx = VM.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const an = VM.ctx.createAnalyser(); an.fftSize = 256; VM.ctx.createMediaStreamSource(stream).connect(an);
+      VM.m.set(seat, { an, buf: new Uint8Array(an.frequencyBinCount) });
+    } catch (e) {}
+  }
+  setInterval(() => {
+    if (!VM.m.size) return;
+    document.querySelectorAll('.seat').forEach(el => {
+      const m = VM.m.get(+el.dataset.seat); let on = false;
+      if (m) { m.an.getByteTimeDomainData(m.buf); let mx = 0; for (const x of m.buf) mx = Math.max(mx, Math.abs(x - 128)); on = mx > 14; }
+      el.classList.toggle('speaking', on);
+    });
+  }, 150);
   async function vcStart() {
     if (VC.local || S.you < 0) return;
     const tries = [
-      { video: { width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } },
-      { video: true, audio: true },          // senza vincoli
-      { video: true, audio: false },         // solo video (microfono mancante o occupato)
+      { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+      { audio: true },          // senza vincoli
     ];
     let err = null;
     for (const c of tries) {
@@ -374,10 +391,10 @@
     }
     if (!VC.local) {
       const n = err && err.name;
-      toast(n === 'NotAllowedError' ? 'Permesso negato: consenti videocamera e microfono per questa app nelle impostazioni del telefono/computer, poi riprova.'
-        : n === 'NotFoundError' ? 'Non trovo nessuna videocamera o microfono su questo dispositivo.'
-        : n === 'NotReadableError' ? 'La videocamera è usata da un altro programma: chiudilo e riprova.'
-        : 'Non riesco ad accendere la videocamera' + (n ? ' (' + n + ')' : '') + '.');
+      toast(n === 'NotAllowedError' ? 'Permesso negato: consenti il microfono per questa app nelle impostazioni del telefono/computer, poi riprova.'
+        : n === 'NotFoundError' ? 'Non trovo nessun microfono su questo dispositivo.'
+        : n === 'NotReadableError' ? 'Il microfono è usato da un altro programma: chiudilo e riprova.'
+        : 'Non riesco ad accendere il microfono' + (n ? ' (' + n + ')' : '') + '.');
       return;
     }
     VC.on = true; vcVideo(S.you, VC.local, true);
@@ -392,13 +409,7 @@
   }
   function vcToggle() { return VC.on ? vcStop() : vcStart(); }
   // mette il video al posto dell'avatar (chi non ha il video resta con l'avatar)
-  function vcAttach(ava, seat, p) {
-    const v = VC.vids.get(seat);
-    if (!p.video || !v || !v.srcObject) return false;
-    if (seat !== S.you && !(v.videoWidth > 0)) return false;     // nero/nessun segnale: si vede l'avatar
-    ava.classList.add('has-video'); ava.appendChild(v); if (v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
-    return true;
-  }
+  function vcAttach() { return false; }     // solo voce: l'avatar resta sempre
 
   // ---------- connessione ----------
   function connect() {
@@ -840,11 +851,12 @@
       plate.append(nm, st);
       el.append(ava, plate);
       if (i === S.you && navigator.mediaDevices && window.RTCPeerConnection) {
-        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'seat-cam' + (VC.on ? ' on' : ''); vb.textContent = VC.on ? '⏹' : '📹';
-        vb.title = VC.on ? 'Spegni la videochat (torni all\'avatar)' : 'Accendi la videochat'; vb.setAttribute('aria-label', vb.title);
+        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'seat-cam' + (VC.on ? ' on' : ''); vb.textContent = VC.on ? '🎤' : '🔇';
+        vb.title = VC.on ? 'Microfono acceso: tocca per spegnerlo' : 'Tocca per accendere il microfono e parlare'; vb.setAttribute('aria-label', vb.title);
         vb.addEventListener('click', e => { e.stopPropagation(); vcToggle(); });
         el.appendChild(vb);
       }
+      if (i !== S.you && p.video) { const mi = document.createElement('div'); mi.className = 'seat-mic'; mi.textContent = '🎤'; el.appendChild(mi); }
       // pulsante ben visibile per lanciare un oggetto a questo giocatore
       if (S.you >= 0 && i !== S.you) {
         const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'seat-throw'; tb.textContent = '🎯';
@@ -1273,7 +1285,9 @@
     'Bella mano! 👏', 'Dai, muoviti 😄', 'Che fortuna…', 'Ciao a tutti 👋', 'Il coro canta! 🎶', 'Ultima mano e vado',
     'Tutto dentro! 🔥', 'Pago per vedere 👀', 'Bluffi, eh? 🤨', 'Fortunello! 🍀', 'Così non vale!',
     'Che sfortuna…', 'Mi hai fregato!', 'Bravo! 👏', 'Torno subito', 'Sto pensando… 🤔', 'Ehi, ci sei? 😴',
-    'Ancora tu?!', 'Buona fortuna 🍀', 'Chi perde paga la cena 🍝', 'Offro io il caffè ☕', 'Grazie e arrivederci 👋',
+    'Ancora tu?!', 'Buona fortuna 🍀', 'Ma che mano è questa?! 😱', 'Rilancio e prego 🙏', 'Hai il colore, lo sento 🎨',
+    'Vai, vai, vai! 🚀', 'Oggi pago io 🍷', 'Zitto e gioca 🤫', 'Che botta di fortuna!', 'Il fiume è crudele…', 'Sono in tilt 🤯',
+    'Fammi vedere le carte 🃏', 'Non è colpa mia 😇', 'Ci vuole un caffè ☕', 'Un altro giro! 🍻', 'Sei troppo forte 👑', 'Chi perde paga la cena 🍝', 'Offro io il caffè ☕', 'Grazie e arrivederci 👋',
   ];
   PHRASES.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; $('quick').appendChild(b); });
   document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => sendChat(b.textContent)));
@@ -1283,6 +1297,8 @@
     ['bomba', '💣', '#ff7a1a'], ['mitra', '🔫', '#ffd54a'], ['dinamite', '🧨', '#e0261b'], ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
     ['cacca', '💩', '#6b4423'], ['scarpa', '👟', '#9aa7b5'], ['pugno', '🥊', '#e8e8e8'], ['pizza', '🍕', '#e07a2e'],
     ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
+    ['gelato', '🍦', '#ffc1d6'], ['anguria', '🍉', '#e0394a'], ['martello', '🔨', '#9aa7b5'], ['padella', '🍳', '#6b6f76'], ['ciabatta', '🩴', '#e0a526'],
+    ['neve', '❄️', '#dff3ff'], ['cuore', '💘', '#ff4d7d'], ['caffe', '☕', '#6b4423'], ['razzo', '🚀', '#ff7a1a'], ['ragno', '🕷️', '#2a2a2a'],
   ];
   const throwInfo = Object.fromEntries(THROWS.map(([k, e, c]) => [k, { e, c }]));
   function closeThrowMenu() { $('throwMenu').hidden = true; }
@@ -1332,6 +1348,16 @@
     rosa:      { word: 'OH!',    sound: 'chime',  bits: ['#e0527a', '#ff8fb1'],            stain: false, stuck: true, hit: 0, icons: ['🌸', '💖'] },
     bacio:     { word: 'MUAH!',  sound: 'kiss',   bits: ['#ff6fa5', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
     spaghetti: { word: 'SPLAT!', sound: 'wet',    bits: ['#e8a33d', '#c0392b', '#f2d27a'], stain: true, stuck: true,  hit: 1 },
+    gelato:    { word: 'SPLAT!', sound: 'wet',    bits: ['#ffc1d6', '#fff1d8', '#ffffff'], stain: true, stuck: true,  hit: 1, icons: ['🍓'] },
+    anguria:   { word: 'SPLASH!', sound: 'splash', bits: ['#e0394a', '#2f9e44', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['🍉'] },
+    martello:  { word: 'BONK!',  sound: 'thud',   bits: ['#ffffff', '#ffd54a'],            stain: false, stuck: false, hit: 3, icons: ['⭐', '💫'] },
+    padella:   { word: 'CLANG!', sound: 'thud',   bits: ['#ffffff', '#c0c4cc'],            stain: false, stuck: false, hit: 3, icons: ['⭐', '💫'] },
+    ciabatta:  { word: 'SBAM!',  sound: 'thud',   bits: ['#ffffff', '#e0a526'],            stain: false, stuck: false, hit: 2, icons: ['💫'] },
+    neve:      { word: 'FLOP!',  sound: 'plop',   bits: ['#ffffff', '#dff3ff'],            stain: true, stainColor: '#f4fbff', stuck: true, hit: 1, icons: ['❄️'] },
+    cuore:     { word: 'AWW!',   sound: 'chime',  bits: ['#ff4d7d', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
+    caffe:     { word: 'SPLASH!', sound: 'splash', bits: ['#6b4423', '#c69c6d', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['♨️'] },
+    razzo:     { word: 'FIUUU... BOOM!', sound: 'boom', bits: ['#ff7a1a', '#ffd54a', '#ff3b5c', '#ffffff'], stain: false, stuck: false, hit: 3, explode: 1, icons: ['🎆', '✨'] },
+    ragno:     { word: 'BRR!',   sound: 'plop',   bits: ['#2a2a2a', '#555555'],            stain: false, stuck: true, hit: 1, icons: ['🕸️', '😱'] },
   };
   const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
 

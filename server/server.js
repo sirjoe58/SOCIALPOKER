@@ -115,7 +115,7 @@ app.get('/avatar/:id', (req, res) => {
 });
 
 // ---------- oggetti da lanciare ----------
-const THROW_ITEMS = new Set(['bomba', 'mitra', 'dinamite', 'pomodoro', 'uovo', 'torta', 'banana', 'cacca', 'scarpa', 'pugno', 'pizza', 'birra', 'rosa', 'bacio', 'spaghetti']);
+const THROW_ITEMS = new Set(['bomba', 'mitra', 'dinamite', 'pomodoro', 'uovo', 'torta', 'banana', 'cacca', 'scarpa', 'pugno', 'pizza', 'birra', 'rosa', 'bacio', 'spaghetti', 'gelato', 'anguria', 'martello', 'padella', 'ciabatta', 'neve', 'cuore', 'caffe', 'razzo', 'ragno']);
 
 // ---------- tavoli ----------
 const rooms = new Map();
