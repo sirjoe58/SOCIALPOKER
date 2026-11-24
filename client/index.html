@@ -147,11 +147,11 @@
     <div id="actions" class="actions"></div>
     <div id="raisePanel" class="raise" hidden>
       <div class="raise-top"><span id="raiseCards" class="raise-cards"></span><span id="raiseLabel"></span><output id="raiseVal"></output></div>
-      <input id="raiseRange" type="range" step="1">
       <div class="presets">
-        <button data-p="min">Min</button><button data-p="half">½ piatto</button>
-        <button data-p="pot">Piatto</button><button data-p="all">All-in</button>
+        <button data-p="min">Min</button><button data-p="half">1/2 Pot</button>
+        <button data-p="pot">Pot</button><button data-p="all">All-In</button>
       </div>
+      <input id="raiseRange" type="range" step="1">
       <div class="raise-go"><button id="raiseCancel" class="btn ghost">Annulla</button><button id="raiseOk" class="btn brass"></button></div>
     </div>
   </footer>
@@ -232,6 +232,8 @@
     <p id="lookRoomNote" class="hint"></p>
     <div class="deputy-go"><button id="lookRoomSet" class="btn brass" type="button">Fai vedere a tutti il mio tavolo</button><button id="lookRoomFree" class="btn ghost" type="button" hidden>Lascia scegliere a ognuno</button></div>
   </div>
+  <h3>Carte</h3>
+  <div class="sound-row"><button id="col4Toggle" class="btn ghost" type="button">Mazzo a 4 colori: spento</button></div>
   <h3>Suoni</h3>
   <div class="sound-row">
     <button id="soundToggle" class="btn ghost">Suoni attivi</button>

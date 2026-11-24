@@ -54,55 +54,34 @@ window.Sfx = (() => {
   }
 
   const S = {
-    // carta che vola sul tavolo: "fwip"
-    card(t = 0) { noise({ t, dur: 0.09, vol: 0.35, from: 5000, to: 1200, q: 0.8 }); },
+    // carta che scivola sul panno: fruscio secco e ovattato
+    card(t = 0) { noise({ t, dur: 0.08, vol: 0.3, from: 3200, to: 900, q: 0.9 }); tone({ type: 'sine', f0: 140, f1: 90, t, dur: 0.05, vol: 0.12 }); },
     deal() { for (let i = 0; i < 4; i++) S.card(i * 0.07); },
-    flip() { S.card(0); tone({ type: 'triangle', f0: 1200, f1: 1800, t: 0.03, dur: 0.06, vol: 0.08 }); },
-    // fiches: tintinnio
+    flip() { S.card(0); noise({ t: 0.04, dur: 0.05, vol: 0.18, from: 5200, to: 2400, q: 1.2 }); },
+    // fiches clay: colpi secchi e cristallini che si scontrano
     chips(n = 3) {
       for (let i = 0; i < n; i++) {
-        const t = i * 0.045 + Math.random() * 0.02;
-        tone({ type: 'sine', f0: 2600 + Math.random() * 900, t, dur: 0.07, vol: 0.12 });
-        tone({ type: 'triangle', f0: 5200 + Math.random() * 800, t, dur: 0.04, vol: 0.05 });
+        const t = i * 0.05 + Math.random() * 0.025, f = 2100 + Math.random() * 900;
+        noise({ t, dur: 0.035, vol: 0.32, from: 4200, to: 1800, q: 2.2 });            // "tac" della ceramica
+        tone({ type: 'sine', f0: f, f1: f * 0.8, t, dur: 0.09, vol: 0.14 });             // corpo
+        tone({ type: 'triangle', f0: f * 2.4, t: t + 0.004, dur: 0.05, vol: 0.06 });     // riflesso cristallino
       }
     },
-    // check: "toc toc" sul tavolo
     check() {
-      tone({ type: 'sine', f0: 180, f1: 90, dur: 0.09, vol: 0.5 }); noise({ dur: 0.04, vol: 0.2, from: 900, to: 400 });
-      tone({ type: 'sine', f0: 190, f1: 95, t: 0.13, dur: 0.09, vol: 0.45 }); noise({ t: 0.13, dur: 0.04, vol: 0.18, from: 900, to: 400 });
+      tone({ type: 'sine', f0: 210, f1: 110, dur: 0.07, vol: 0.45 }); noise({ dur: 0.03, vol: 0.18, from: 1400, to: 500 });
+      tone({ type: 'sine', f0: 220, f1: 115, t: 0.12, dur: 0.07, vol: 0.4 }); noise({ t: 0.12, dur: 0.03, vol: 0.16, from: 1400, to: 500 });
     },
-    // passa: fischietto che scende (slide whistle)
-    fold() { noise({ dur: 0.34, vol: 0.28, from: 4200, to: 500, q: 0.7 }); noise({ t: 0.08, dur: 0.22, vol: 0.14, from: 2600, to: 380, q: 0.6 }); },
-    // punta/rilancia: "boing" a molla
-    raise() {
-      tone({ type: 'sine', f0: 140, f1: 520, dur: 0.32, vol: 0.32, vib: 40, vibRate: 16 });
-      S.chips(4);
-    },
-    // all-in: fischio che sale + rullo
-    allin() {
-      tone({ type: 'sine', f0: 300, f1: 1700, dur: 0.6, vol: 0.2, curve: 'lin', vib: 25, vibRate: 10 });
-      for (let i = 0; i < 8; i++) noise({ t: 0.05 + i * 0.055, dur: 0.05, vol: 0.18, from: 400, to: 180, q: 0.7 });
-      tone({ type: 'square', f0: 98, t: 0.55, dur: 0.25, vol: 0.12 });
-      S.chips(6);
-    },
-    // tocca a te: "din-don" campanello
-    turn() {
-      tone({ type: 'triangle', f0: 1318.5, dur: 0.35, vol: 0.28 });
-      tone({ type: 'triangle', f0: 987.8, t: 0.16, dur: 0.5, vol: 0.28 });
-    },
-    // ultimi secondi
-    tick() { tone({ type: 'square', f0: 1800, dur: 0.03, vol: 0.06 }); },
-    // vittoria: fanfara
+    fold() { noise({ dur: 0.34, vol: 0.26, from: 4200, to: 500, q: 0.7 }); noise({ t: 0.08, dur: 0.22, vol: 0.12, from: 2600, to: 380, q: 0.6 }); },
+    raise() { S.chips(5); tone({ type: 'sine', f0: 120, f1: 70, dur: 0.12, vol: 0.2 }); },
+    allin() { noise({ dur: 0.3, vol: 0.15, from: 700, to: 3500, q: 0.8 }); S.chips(9); tone({ type: 'sine', f0: 110, f1: 60, t: 0.05, dur: 0.25, vol: 0.25 }); },
+    turn() { tone({ type: 'sine', f0: 1046.5, dur: 0.4, vol: 0.22 }); tone({ type: 'sine', f0: 1568, t: 0.01, dur: 0.3, vol: 0.08 }); tone({ type: 'sine', f0: 1046.5, t: 0.22, dur: 0.5, vol: 0.18 }); },
+    tick() { tone({ type: 'sine', f0: 1500, f1: 1200, dur: 0.035, vol: 0.09 }); noise({ dur: 0.015, vol: 0.06, from: 4000, to: 3000, q: 2 }); },
     win() {
-      const notes = [523.3, 659.3, 784, 1046.5];
-      notes.forEach((f, i) => tone({ type: 'square', f0: f, t: i * 0.11, dur: 0.18, vol: 0.09 }));
-      tone({ type: 'square', f0: 784, t: 0.5, dur: 0.12, vol: 0.09 });
-      tone({ type: 'square', f0: 1046.5, t: 0.62, dur: 0.45, vol: 0.11, vib: 12, vibRate: 7 });
-      tone({ type: 'triangle', f0: 261.6, t: 0.62, dur: 0.45, vol: 0.12 });
-      S.chips(8);
+      S.chips(7); S.chips(5);
+      [[523.3, 0.45], [659.3, 0.45], [784, 0.45], [1046.5, 0.45]].forEach(([f, t]) => tone({ type: 'sine', f0: f, t, dur: 0.9, vol: 0.09, attack: 0.02 }));
+      tone({ type: 'triangle', f0: 261.6, t: 0.45, dur: 0.9, vol: 0.08, attack: 0.02 });
     },
-    // piatto vinto da un altro: fiches che scivolano via
-    collect() { S.chips(5); noise({ dur: 0.25, vol: 0.12, from: 2000, to: 600, q: 0.6 }); },
+    collect() { S.chips(6); noise({ t: 0.1, dur: 0.25, vol: 0.1, from: 2200, to: 700, q: 0.6 }); },
     // persa allo showdown: "uaa-uaa" (trombone triste, breve)
     lose() {
       [392, 370, 349.2].forEach((f, i) => tone({ type: 'sawtooth', f0: f, t: i * 0.22, dur: 0.22, vol: 0.06 }));

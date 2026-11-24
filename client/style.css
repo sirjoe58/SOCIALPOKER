@@ -858,10 +858,10 @@ body { background-color: #070914; }
 .btn.pre { min-height: 28px !important; font-size: 11px !important; padding: 4px 6px !important; }
 .actions:not(.pre-mode) .sitout-btn { min-height: 26px !important; font-size: 11px !important; }
 .presets button { padding: 4px 0 !important; font-size: 11px !important; }
-.raise { padding: 8px !important; }
+.raise:not(.badge) { padding: 8px !important; }
 .seat-throw, .seat-cam { width: 22px !important; height: 22px !important; font-size: 11px !important; }
 .seat.compact .seat-throw, .seat.compact .seat-cam { width: 20px !important; height: 20px !important; font-size: 10px !important; }
-@media (min-width: 900px) { .actions { width: 360px !important; } .raise { width: 360px !important; } }
+@media (min-width: 900px) { .actions { width: 360px !important; } .raise:not(.badge) { width: 360px !important; } }
 @media (orientation: portrait) { .table { height: min(57vh, 116vw, calc(100% - 132px)) !important; width: min(80vw, 150vh * 0.58); } }
 
 /* ===== v1.17: aspetto ispirato a PokerStars (grafica, tavolo, carte, colori, animazioni) =====
@@ -936,10 +936,10 @@ html, body { background-color: #0f1012; }
 .chip { background: radial-gradient(circle, var(--c, #c0392b) 0 46%, rgba(255,255,255,.92) 47% 52%, var(--c, #c0392b) 53% 100%) !important; box-shadow: 0 2px 2px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.35) !important; }
 .chip::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(255,255,255,.95) 0 14deg, transparent 14deg 45deg); -webkit-mask: radial-gradient(circle, transparent 64%, #000 66%); mask: radial-gradient(circle, transparent 64%, #000 66%); }
 
-/* mazzo a 4 colori: cuori rossi, picche nere, quadri blu, fiori verdi */
-.card.s-h { color: #d3101c !important; } .card.s-s { color: #101114 !important; }
-.card.s-d { color: #1a5fd0 !important; } .card.s-c { color: #12873a !important; }
-.card.red:not(.s-d) { color: #d3101c; }
+/* mazzo: solo rosso e nero (di default) */
+.card.s-h, .card.s-d { color: #d3101c !important; } .card.s-s, .card.s-c { color: #101114 !important; }
+/* mazzo a 4 colori attivabile dalle impostazioni: quadri blu, fiori verdi */
+html.col4 .card.s-d { color: #1a5fd0 !important; } html.col4 .card.s-c { color: #12873a !important; }
 
 /* bottone dealer: bianco con bordo nero e D nera */
 .dbtn { background: #fff !important; color: #000 !important; border: 2.5px solid #000 !important; font-weight: 900 !important; }
@@ -947,8 +947,6 @@ html, body { background-color: #0f1012; }
 /* pulsanti d'azione cremisi */
 .btn.act-fold, .btn.act-call, .btn.act-raise, .btn.act-show { background: #a61c1c !important; border: 1px solid #d24a4a !important; }
 .presets button { background: #a61c1c !important; }
-.btn.pre::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 1.5px solid #cfd2d8; border-radius: 2px; vertical-align: -1px; }
-.btn.pre.on::before { background: #a61c1c; border-color: #ff6a6a; }
 
 /* ---- animazioni ---- */
 /* 1. carte distribuite dal centro verso i giocatori */
@@ -968,3 +966,34 @@ html, body { background-color: #0f1012; }
 .seat.winner .plate { animation: ps-win 1s ease-in-out infinite !important; }
 .gain { font-size: 15px; color: #7dff9a; text-shadow: 0 1px 4px rgba(0,0,0,.9); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .card.flip, .bet.slide, .fly { animation: none !important; } }
+
+/* ===== v1.19: stile "Realistico Classico (Aurora)": panno smeraldo, bordo in pelle imbottita, fiches 3D, anello luminoso ===== */
+.raise:not(.badge) { padding: 8px !important; }
+@media (min-width: 900px) { .actions { width: 360px !important; } .raise:not(.badge) { width: 360px !important; } }
+:root { --felt-a: #1f9a55; --felt-b: #0a4a27; }
+.table { background: radial-gradient(ellipse 100% 100% at 50% 22%, #4a3326 0%, #2a1a12 45%, #110a07 100%) !important;
+  box-shadow: 0 0 0 2px #0c0705, 0 18px 40px rgba(0,0,0,.75), inset 0 3px 3px rgba(255,255,255,.22), inset 0 -10px 18px rgba(0,0,0,.65), inset 0 0 0 7px rgba(255,255,255,.04) !important; }
+.table::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgba(0,0,0,.08) 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+.felt { box-shadow: 0 0 0 2px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.1), inset 0 0 60px rgba(0,0,0,.6), inset 0 10px 30px rgba(255,255,255,.05) !important; }
+/* fiches impilate in 3D: spessore, ombra a terra, riflesso dall'alto */
+.stack { perspective: 160px; }
+.chip { width: 24px !important; height: 24px !important; transform: scaleY(.62); transform-origin: 50% 50%;
+  background: radial-gradient(circle at 50% 50%, var(--c, #c0392b) 0 40%, rgba(255,255,255,.95) 41% 47%, var(--c, #c0392b) 48% 100%) !important;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--c, #c0392b) 55%, #000), 0 4px 0 rgba(0,0,0,.55), 0 7px 7px rgba(0,0,0,.45), inset 0 0 0 1.5px rgba(0,0,0,.35) !important; }
+.chip::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 42%, rgba(0,0,0,.25) 100%); }
+/* numeri di piatto e puntate: bianco puro, ben leggibili */
+.bet, .pot, #pot, .potnum { color: #fff !important; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.8); font-weight: 700; }
+/* avatar: anello luminoso del timer */
+.seat.turn .ava::before { box-shadow: 0 0 10px 2px rgba(120,255,170,.65), 0 0 22px rgba(120,255,170,.35); }
+.seat.turn .ava img { border-color: #8dffb5 !important; box-shadow: 0 0 14px rgba(141,255,181,.8), 0 4px 10px rgba(0,0,0,.6) !important; }
+/* tasti rapidi sopra lo slider */
+.presets { margin-bottom: 4px; }
+.presets button { font-weight: 700 !important; }
+.stack { width: 26px !important; height: 18px !important; flex: none; margin-right: 6px; }
+.pot { display: inline-flex; align-items: center; }
+.badge.raise { width: auto !important; grid-area: auto !important; padding: 2px 9px !important; border: 0 !important; border-radius: 10px !important; background: #f2b705 !important; color: #2a1c00 !important; }
+/* schermi larghi: il pannello di rilancio galleggia sopra il piede, cosi' il tavolo non si sposta */
+@media (min-width: 900px) { .raise:not(.badge) { position: absolute !important; right: 24px; bottom: 8px; z-index: 8; background: rgba(14,16,18,.96) !important; } }
+/* schermi bassi in orizzontale: carte comuni piu' piccole e un po' piu' in alto, per non toccare le tue carte */
+@media (orientation: landscape) and (max-height: 720px) { .board .card { width: 38px; height: 54px; font-size: 20px; } .board-wrap { transform: translateY(-18px); } }

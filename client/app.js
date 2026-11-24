@@ -154,6 +154,9 @@
     $('soundVol').value = Math.round(Sfx.volume * 100);
   }
   $('soundBtn').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); if (Sfx.enabled) Sfx.turn(); };
+  const updCol4 = () => { const on = store.get('pta_4col', '0') === '1'; document.documentElement.classList.toggle('col4', on); $('col4Toggle').textContent = 'Mazzo a 4 colori: ' + (on ? 'attivo' : 'spento'); };
+  $('col4Toggle').onclick = () => { store.set('pta_4col', store.get('pta_4col', '0') === '1' ? '0' : '1'); updCol4(); Sfx.click(); };
+  updCol4();
   $('soundToggle').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); };
   $('soundVol').oninput = e => Sfx.setVolume(e.target.value / 100);
   $('soundTest').onclick = () => { if (!Sfx.enabled) { Sfx.setEnabled(true); updSound(); } Sfx.demo(); };
@@ -755,6 +758,13 @@
     const e = 2 / 2.25, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
     return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
   }
+  // posizione della puntata: tra il giocatore e il piatto, di lato se le carte sono rivolte al centro (mai sulle carte)
+  function betXY(i, g, compact) {
+    const pos = seatXY(i, g, 1.0);
+    let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    const bd0 = compact ? 84 : 100, lat = dy < 0 ? -dy * (compact ? 62 : (Math.abs(dx) < 0.15 ? 104 : 70)) * (dx > 0.15 ? 1 : -1) : 0;
+    return { x: pos.x + dx * bd0 + lat, y: pos.y + dy * bd0 };
+  }
   let resultShown = 0, champShown = false, prevSeatCards = '';
   // scritte stampate sul panno: seguono una linea con la stessa forma del tavolo, un po' all'interno
   // (sotto SOCIALPOKER, sopra il motto), tra i posti e il piatto
@@ -896,7 +906,7 @@
         wrap.appendChild(d);
       }
       if (p.bet > 0) {
-        const bp = seatXY(i, g, matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4);   // puntate verso il piatto, oltre le scritte del panno
+        const bp = betXY(i, g, compact);
         const bet = document.createElement('div'); bet.className = 'bet';
         bet.style.left = bp.x + 'px'; bet.style.top = bp.y + 'px';
         if (p.bet > (prevBets[i] || 0)) { bet.classList.add('slide'); bet.style.setProperty('--bx', Math.round(pos.x - bp.x) + 'px'); bet.style.setProperty('--by', Math.round(pos.y - bp.y) + 'px'); }
@@ -905,7 +915,7 @@
       }
     });
     // fine giro: le puntate convergono nel piatto; a fine mano il piatto scivola dal vincitore
-    const pxy = potXY(), bpos = matchMedia('(orientation: landscape)').matches ? 0.34 : 0.4;
+    const pxy = potXY();
     if (newResult) {
       let k = 0;
       winners.forEach(w => {
@@ -913,7 +923,7 @@
         if (amt > 0 && S.seats[w]) flyChips(pxy, seatXY(w, g, 1.0), amt, { ms: 800, delay: 250 + (k++) * 120, scale: 1 });
       });
     } else {
-      Object.keys(prevBets).forEach(k => { const i = +k; if (prevBets[i] > 0 && !((S.seats[i] || {}).bet > 0) && S.seats[i] && S.handNo === prevBetHand) flyChips(seatXY(i, g, bpos), pxy, prevBets[i], { ms: 520 }); });
+      Object.keys(prevBets).forEach(k => { const i = +k; if (prevBets[i] > 0 && !((S.seats[i] || {}).bet > 0) && S.seats[i] && S.handNo === prevBetHand) flyChips(betXY(i, g, compact), pxy, prevBets[i], { ms: 520 }); });
     }
     prevBets = {}; S.seats.forEach((p, i) => { if (p && p.bet > 0) prevBets[i] = p.bet; }); prevBetHand = S.handNo;
     bubbles.forEach((b, name) => showBubble(name, b.text, b.until));
@@ -1025,8 +1035,18 @@
   }
   function btn(t, cls, fn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = t; b.onclick = fn; return b; }
   const send = (type, amount) => { $('raisePanel').hidden = true; $('me').classList.remove('raising'); socket.emit('action', { type, amount }); };
-  function layoutFooter() { document.documentElement.style.setProperty('--footer-h', $('me').offsetHeight + 'px'); }
-  window.addEventListener('resize', () => { layoutFooter(); if (S) renderSeats(); });
+  // altezza del piede riservata una volta per tutte (come col pannello di rilancio aperto): il tavolo non si muove quando compaiono i pulsanti
+  let footNormal = 0;
+  function layoutFooter() {
+    const me = $('me'), rp = $('raisePanel'); me.style.minHeight = '';
+    let rh = 0;
+    if (getComputedStyle(rp).position === 'absolute') rh = 0; else if (rp.hidden) { rp.style.visibility = 'hidden'; rp.hidden = false; rh = rp.offsetHeight; rp.hidden = true; rp.style.visibility = ''; } else rh = rp.offsetHeight;
+    const cs = getComputedStyle(me), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    if (!me.classList.contains('raising')) footNormal = Math.max(footNormal, me.offsetHeight);
+    me.style.minHeight = Math.ceil(Math.max(rh + pad, footNormal)) + 'px';
+    document.documentElement.style.setProperty('--footer-h', me.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', () => { footNormal = 0; layoutFooter(); if (S) renderSeats(); });
 
   // ---------- rilancio ----------
   const range = $('raiseRange');

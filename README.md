@@ -36,6 +36,16 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.19.1
+- Il tavolo non si sposta più quando compaiono i pulsanti (altezza del piede fissa; su schermi larghi il pannello di rilancio galleggia sopra).
+- Puntate sempre fuori dalle carte, anche le tue; badge "Punta/Rilancia" di dimensione normale.
+
+## Novità 1.19
+- Stile "Realistico Classico (Aurora)": panno smeraldo con sfumatura, bordo in pelle imbottita, fiches 3D con ombre e riflessi, anello luminoso sul giocatore di turno.
+- Carte solo rosso/nero; mazzo a 4 colori attivabile da Aspetto e suoni.
+- Tasti rapidi Min / 1/2 Pot / Pot / All-In sopra lo slider.
+- Puntate posizionate in modo da non coprire mai le carte; suoni più vicini a una sala poker.
+
 ## Novità 1.18
 - Aspetto secondo le specifiche allegate: sfondo antracite #0F1012 con rombi, sponda in pelle grigia con filetto chiaro, fiches clay (verde 25/50, nero 100+), mazzo a 4 colori (cuori rossi, picche nere, quadri blu, fiori verdi), bottone dealer bianco, targhette #1E2022, pulsanti cremisi, caselle per le pre-azioni.
 - Animazioni: carte distribuite dal centro, flip 3D delle carte comuni, fiches che scivolano al tavolo e poi nel piatto, piatto che va al vincitore con bagliore e "Vinto N", carte di chi passa che svaniscono verso il centro.
