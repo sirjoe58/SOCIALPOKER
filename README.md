@@ -36,6 +36,11 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.21.0
+- Lanciabili come su PokerStars: pulsante accanto al tuo posto con l'ultimo oggetto usato, scegli l'oggetto e poi **mira** con il mirino (scuro, diventa verde sopra un giocatore) e la linea tratteggiata.
+- 6 nuovi oggetti: secchio d'acqua, mattone, bastoncino di zucchero, ferro di cavallo, torta in ciotola, pesce.
+- Effetti migliorati: la rosa perde i petali che scendono sul tavolo, il secchio e il pesce fanno colare l'acqua.
+
 ## Novità 1.20.2
 - Le puntate non coprono più le carte di nessuno (soprattutto sul telefono): si spostano verso il centro. Chat con scritte bianche.
 

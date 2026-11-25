@@ -896,6 +896,14 @@
         tb.addEventListener('click', e => { e.stopPropagation(); openThrowMenu(el, i); });
         el.appendChild(tb);
       }
+      // il mio pulsante lanciabili: ultimo oggetto usato; si sceglie l'oggetto e poi si mira (mirino che segue il dito/mouse)
+      if (S.you >= 0 && i === S.you) {
+        const lk = store.get('pta_lastthr', ''), li = throwInfo[lk];
+        const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'seat-throw mine'; if (li) glyph(tb, li); else tb.textContent = '🎯';
+        tb.title = 'Scegli un oggetto e mira a un giocatore'; tb.setAttribute('aria-label', tb.title);
+        tb.addEventListener('click', e => { e.stopPropagation(); if (AIM) endAim(); openThrowMenu(el, i, true); });
+        el.appendChild(tb);
+      }
       // chipleader del momento: aureola, angioletti e striscione (sopra le carte, senza coprire il gioco)
       if (i === lead) {
         el.classList.add('is-leader');
@@ -1325,25 +1333,43 @@
   document.querySelectorAll('.quick button').forEach(b => b.addEventListener('click', () => sendChat(b.textContent)));
 
   // ---------- oggetti da lanciare agli avversari (tocca un giocatore al tavolo) ----------
+
+  // oggetti disegnati da noi, in stile cartoon lucido con contorno scuro (come quelli del tavolo PokerStars)
+  const SV = (body) => '<svg viewBox="0 0 64 64" width="1em" height="1em" style="display:block;overflow:visible" stroke-linejoin="round" stroke-linecap="round">' + body + '</svg>';
+  const SVGS = {
+    rosa: SV('<defs><radialGradient id="gR" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ff6a7a"/><stop offset=".55" stop-color="#d4112e"/><stop offset="1" stop-color="#7a0818"/></radialGradient></defs><path d="M33 34 C30 44 36 52 31 62" fill="none" stroke="#1d5a24" stroke-width="4"/><path d="M33 47 C24 44 20 48 18 52 C26 55 31 53 33 47Z" fill="#2f9e44" stroke="#1d5a24" stroke-width="1.5"/><path d="M33 52 C41 48 46 50 48 54 C40 58 35 57 33 52Z" fill="#37b24d" stroke="#1d5a24" stroke-width="1.5"/><path d="M14 22 C12 10 24 3 34 5 C46 4 54 13 50 26 C47 36 38 40 30 38 C20 37 15 30 14 22Z" fill="url(#gR)" stroke="#5a0614" stroke-width="2.2"/><path d="M22 16 C28 8 40 10 41 20 C42 28 33 31 28 27 C24 24 30 19 34 21" fill="none" stroke="#ff9aa6" stroke-width="2.2" opacity=".85"/><path d="M20 28 C26 34 38 34 44 26" fill="none" stroke="#7a0818" stroke-width="2" opacity=".7"/>'),
+    secchio: SV('<defs><linearGradient id="gB" x1="0" x2="1"><stop offset="0" stop-color="#8fa4b8"/><stop offset=".45" stop-color="#e3edf6"/><stop offset="1" stop-color="#6b7d8f"/></linearGradient></defs><path d="M14 22 C14 4 50 4 50 22" fill="none" stroke="#3a4654" stroke-width="3"/><path d="M12 22 L18 58 C18 61 46 61 46 58 L52 22Z" fill="url(#gB)" stroke="#2d3742" stroke-width="2.4"/><ellipse cx="32" cy="22" rx="20" ry="6" fill="#4cc9f0" stroke="#2d3742" stroke-width="2.4"/><ellipse cx="29" cy="21" rx="9" ry="2.2" fill="#c9f2ff" opacity=".9"/><path d="M17 31 H47 M19 42 H45" stroke="#6b7d8f" stroke-width="2" opacity=".7"/><path d="M52 24 q4 8 1 14" fill="none" stroke="#4cc9f0" stroke-width="3"/>'),
+    mattone: SV('<defs><linearGradient id="gM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8744a"/><stop offset="1" stop-color="#a73a1c"/></linearGradient></defs><path d="M6 24 L16 14 H60 L50 24Z" fill="#f09a74" stroke="#5a1f0e" stroke-width="2.2"/><path d="M60 14 V40 L50 50 V24Z" fill="#8a2f14" stroke="#5a1f0e" stroke-width="2.2"/><rect x="6" y="24" width="44" height="26" rx="2" fill="url(#gM)" stroke="#5a1f0e" stroke-width="2.4"/><g fill="#7a2a12" opacity=".55"><circle cx="15" cy="33" r="1.8"/><circle cx="30" cy="40" r="1.5"/><circle cx="41" cy="31" r="1.7"/><circle cx="22" cy="44" r="1.2"/></g><path d="M9 27 H40" stroke="#ffd0b8" stroke-width="2" opacity=".6"/>'),
+    sveglia: SV('<defs><radialGradient id="gS" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#ff7a6a"/><stop offset="1" stop-color="#b3150c"/></radialGradient></defs><path d="M12 14 C16 4 26 4 28 10Z M52 14 C48 4 38 4 36 10Z" fill="#f2c14e" stroke="#7a5a10" stroke-width="2"/><path d="M14 56 L10 62 M50 56 L54 62" stroke="#3a2a10" stroke-width="3.5"/><circle cx="32" cy="34" r="25" fill="url(#gS)" stroke="#5a0a06" stroke-width="2.6"/><circle cx="32" cy="34" r="18.5" fill="#fffaf0" stroke="#7a1a10" stroke-width="2"/><g stroke="#3a2a20" stroke-width="2"><path d="M32 18 V21 M32 47 V50 M16 34 H19 M45 34 H48"/></g><path d="M32 34 V23 M32 34 L40 39" stroke="#1a1a1a" stroke-width="3"/><circle cx="32" cy="34" r="2.2" fill="#c0261b"/><path d="M17 20 C19 15 24 12 29 11" fill="none" stroke="#fff" stroke-width="2.4" opacity=".6"/>'),
+    bastone: SV('<defs><clipPath id="cC"><path d="M22 60 V24 C22 10 30 6 38 6 C48 6 52 14 50 22 L42 22 C43 17 41 14 38 14 C34 14 31 17 31 24 V60Z"/></clipPath></defs><g clip-path="url(#cC)"><rect x="0" y="0" width="64" height="64" fill="#fff"/><g stroke="#e0262b" stroke-width="7.5"><path d="M10 66 L60 38 M10 56 L60 28 M10 46 L60 18 M10 36 L60 8 M10 26 L60 -2 M10 76 L60 48 M10 16 L60 -12"/></g></g><path d="M22 60 V24 C22 10 30 6 38 6 C48 6 52 14 50 22 L42 22 C43 17 41 14 38 14 C34 14 31 17 31 24 V60Z" fill="none" stroke="#7a1010" stroke-width="2.4"/><path d="M26 40 V26 C26 17 31 11 38 10" fill="none" stroke="#fff" stroke-width="1.8" opacity=".7"/><path d="M42 14 q6 -2 8 4" fill="none" stroke="#2f9e44" stroke-width="0"/>'),
+    fazzoletti: SV('<defs><linearGradient id="gF" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7fc4f2"/><stop offset="1" stop-color="#2d7fc0"/></linearGradient></defs><path d="M22 28 C20 12 28 6 31 18 C33 8 42 8 42 28Z" fill="#fff" stroke="#8aa0b4" stroke-width="2"/><path d="M26 24 C27 16 30 14 31 20" fill="none" stroke="#c9d8e6" stroke-width="1.5"/><path d="M8 28 H56 L52 58 H12Z" fill="url(#gF)" stroke="#1d4f7a" stroke-width="2.4"/><ellipse cx="32" cy="29" rx="16" ry="3.2" fill="#0f3a5e" stroke="#1d4f7a" stroke-width="1.5"/><circle cx="32" cy="44" r="7" fill="#e8f4ff" stroke="#1d4f7a" stroke-width="1.6"/><path d="M29 44 h6 M32 41 v6" stroke="#2d7fc0" stroke-width="2"/>'),
+    ghiaccio: SV('<defs><linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f9ff"/><stop offset=".6" stop-color="#8fdcff"/><stop offset="1" stop-color="#3fa9e0"/></linearGradient></defs><path d="M10 20 L24 8 H56 L44 20Z" fill="#f4fdff" stroke="#2d7fb0" stroke-width="2.4"/><path d="M56 8 V40 L44 54 V20Z" fill="#5fbcec" stroke="#2d7fb0" stroke-width="2.4"/><rect x="10" y="20" width="34" height="34" rx="3" fill="url(#gG)" stroke="#2d7fb0" stroke-width="2.4"/><path d="M15 26 L24 26 M15 26 V36" stroke="#fff" stroke-width="3" opacity=".85"/><circle cx="36" cy="42" r="2" fill="#fff" opacity=".7"/>'),
+    crostata: SV('<defs><linearGradient id="gC" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d8dde4"/><stop offset="1" stop-color="#8a929c"/></linearGradient></defs><path d="M8 38 H56 L50 56 C49 59 15 59 14 56Z" fill="url(#gC)" stroke="#4a525c" stroke-width="2.4"/><path d="M10 40 Q32 46 54 40" fill="none" stroke="#fff" stroke-width="2" opacity=".6"/><path d="M10 38 C6 28 14 22 18 26 C18 16 30 12 34 20 C40 12 52 18 48 28 C56 26 58 36 54 38Z" fill="#fffdf6" stroke="#b9ae92" stroke-width="2.2"/><path d="M20 30 q4 -6 9 -2 M36 27 q5 -5 9 1" fill="none" stroke="#e8dfc4" stroke-width="2"/><circle cx="32" cy="14" r="5.5" fill="#d4112e" stroke="#7a0818" stroke-width="1.8"/><path d="M32 9 q3 -6 7 -6" fill="none" stroke="#2f7a2c" stroke-width="2"/><circle cx="30.5" cy="12.5" r="1.6" fill="#ff9aa6"/>'),
+    pesce: SV('<defs><linearGradient id="gP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4f86c6"/><stop offset=".55" stop-color="#bcd8f2"/><stop offset="1" stop-color="#f4f9ff"/></linearGradient></defs><path d="M50 32 L62 20 V44Z" fill="#3f6fa8" stroke="#1d3d66" stroke-width="2.2"/><path d="M22 12 L30 4 L40 12Z" fill="#3f6fa8" stroke="#1d3d66" stroke-width="2"/><path d="M4 32 C12 14 36 10 52 32 C36 54 12 50 4 32Z" fill="url(#gP)" stroke="#1d3d66" stroke-width="2.4"/><path d="M34 52 L42 60 L26 54Z" fill="#3f6fa8" stroke="#1d3d66" stroke-width="2"/><g fill="none" stroke="#6f9bd0" stroke-width="1.6"><path d="M34 20 q4 12 0 24 M42 24 q3 8 0 16 M26 20 q3 12 0 24"/></g><circle cx="14" cy="28" r="4.2" fill="#fff" stroke="#1d3d66" stroke-width="1.6"/><circle cx="13.5" cy="28.5" r="2" fill="#111"/><path d="M5 34 q5 3 9 1" fill="none" stroke="#1d3d66" stroke-width="1.8"/>'),
+  };
+  SVGS.ferrocavallo = SV('<defs><linearGradient id="gH" x1="0" x2="1"><stop offset="0" stop-color="#8e949e"/><stop offset=".5" stop-color="#f1f3f6"/><stop offset="1" stop-color="#7a808a"/></linearGradient></defs><path d="M8 6 V34 C8 62 56 62 56 34 V6 H42 V34 C42 46 22 46 22 34 V6Z" fill="url(#gH)" stroke="#3a3f47" stroke-width="2.6"/><g fill="#3a3f47"><circle cx="15" cy="14" r="2.3"/><circle cx="15" cy="26" r="2.3"/><circle cx="19" cy="45" r="2.3"/><circle cx="49" cy="14" r="2.3"/><circle cx="49" cy="26" r="2.3"/><circle cx="45" cy="45" r="2.3"/></g><path d="M11 8 V32" stroke="#fff" stroke-width="2" opacity=".7"/>');
   const THROWS = [
     ['bomba', '💣', '#ff7a1a'], ['mitra', '🔫', '#ffd54a'], ['dinamite', '🧨', '#e0261b'], ['pomodoro', '🍅', '#d6322a'], ['uovo', '🥚', '#f4c542'], ['torta', '🎂', '#fff1d8'], ['banana', '🍌', '#f6d84c'],
     ['cacca', '💩', '#6b4423'], ['scarpa', '👟', '#9aa7b5'], ['pugno', '🥊', '#e8e8e8'], ['pizza', '🍕', '#e07a2e'],
-    ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a'], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
+    ['birra', '🍺', '#e0a526'], ['rosa', '🌹', '#e0527a', SVGS.rosa], ['bacio', '💋', '#ff6fa5'], ['spaghetti', '🍝', '#e8a33d'],
     ['gelato', '🍦', '#ffc1d6'], ['anguria', '🍉', '#e0394a'], ['martello', '🔨', '#9aa7b5'], ['padella', '🍳', '#6b6f76'], ['ciabatta', '🩴', '#e0a526'],
     ['neve', '❄️', '#dff3ff'], ['cuore', '💘', '#ff4d7d'], ['caffe', '☕', '#6b4423'], ['razzo', '🚀', '#ff7a1a'], ['ragno', '🕷️', '#2a2a2a'],
-    ['sveglia', '⏰', '#ff5a3c'], ['fazzoletti', '🧻', '#ffffff'], ['ferro', '🧲', '#d4af37'], ['ghiaccio', '🧊', '#7fd6ff'], ['fuochi', '🎆', '#ff4fd8'],
+    ['sveglia', '⏰', '#ff5a3c', SVGS.sveglia], ['fazzoletti', '🧻', '#ffffff', SVGS.fazzoletti], ['ferro', '🧲', '#d4af37'], ['ghiaccio', '🧊', '#7fd6ff', SVGS.ghiaccio], ['fuochi', '🎆', '#ff4fd8'],
+    ['secchio', '🪣', '#4cc9f0', SVGS.secchio], ['mattone', '🧱', '#c4552d', SVGS.mattone], ['bastone', '🍭', '#e0262b', SVGS.bastone], ['ferrocavallo', '🐴', '#b8bcc4', SVGS.ferrocavallo],
+    ['crostata', '🥧', '#fff1d8', SVGS.crostata], ['pesce', '🐟', '#7fb7e6', SVGS.pesce],
   ];
-  const throwInfo = Object.fromEntries(THROWS.map(([k, e, c]) => [k, { e, c }]));
+  const throwInfo = Object.fromEntries(THROWS.map(([k, e, c, svg]) => [k, { e, c, svg }]));
+  const glyph = (el, info, fallback) => { if (info.svg) el.innerHTML = info.svg; else el.textContent = fallback || info.e; return el; };
   function closeThrowMenu() { $('throwMenu').hidden = true; }
-  function openThrowMenu(seatEl, i) {
+  function openThrowMenu(seatEl, i, aim) {
     if (store.get('pta_thr', '1') !== '1') { toast('I lanciabili sono disattivati (Aspetto e suoni).'); return; }
-    const target = S && S.seats[i]; if (!target) return;
+    const target = S && S.seats[i]; if (!aim && !target) return;
     const m = $('throwMenu'); m.innerHTML = '';
-    const h = document.createElement('div'); h.className = 'tm-head'; h.textContent = 'Lancia a ' + target.name;
+    const h = document.createElement('div'); h.className = 'tm-head'; h.textContent = aim ? 'Scegli l\'oggetto, poi mira' : 'Lancia a ' + target.name;
     const grid = document.createElement('div'); grid.className = 'tm-grid';
-    THROWS.forEach(([k, e]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', k);
-      b.addEventListener('click', ev => { ev.stopPropagation(); socket.emit('throw', { to: i, item: k }); closeThrowMenu(); });
+    THROWS.forEach(([k, e, , svg]) => {
+      const b = document.createElement('button'); b.type = 'button'; glyph(b, { svg, e }); b.setAttribute('aria-label', k);
+      b.addEventListener('click', ev => { ev.stopPropagation(); closeThrowMenu(); if (aim) startAim(k); else { store.set('pta_lastthr', k); socket.emit('throw', { to: i, item: k }); } });
       grid.appendChild(b);
     });
     m.append(h, grid); m.hidden = false;
@@ -1361,6 +1387,33 @@
     e.stopPropagation(); openThrowMenu(el, i);
   });
   document.addEventListener('click', e => { if (!$('throwMenu').hidden && !e.target.closest('#throwMenu')) closeThrowMenu(); });
+
+  // ---- mira: mirino scuro che segue il dito/mouse, verde sopra un giocatore, con la traiettoria tratteggiata dal mio posto ----
+  let AIM = null;
+  function endAim() { if (AIM) { AIM.stop(); AIM = null; } }
+  function startAim(k) {
+    if (!S || S.you < 0) return;
+    const me = document.querySelector(`.seat[data-seat="${S.you}"] .ava`), info = throwInfo[k]; if (!me || !info) return;
+    endAim();
+    const r = me.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+    const ret = document.createElement('div'); ret.className = 'fx-reticle'; ret.style.left = x0 + 'px'; ret.style.top = (y0 - 70) + 'px'; document.body.appendChild(ret);
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'fx-traj aimline'); svg.style.animation = 'none';
+    svg.innerHTML = '<path class="dots" stroke="#fff"/>'; document.body.appendChild(svg);
+    const chip = document.createElement('div'); chip.className = 'fx-aimchip'; glyph(chip, info); chip.append(' Tocca un giocatore per lanciare · Esc = annulla'); document.body.appendChild(chip);
+    document.body.classList.add('aiming');
+    const seatAt = (x, y) => { const el = document.elementFromPoint(x, y), s = el && el.closest && el.closest('.seat'); if (!s) return null; const i = +s.dataset.seat; return i !== S.you && S.seats[i] ? i : null; };
+    const aimTo = (X, Y) => {
+      ret.style.left = X + 'px'; ret.style.top = Y + 'px'; ret.classList.toggle('ok', seatAt(X, Y) != null);
+      const H = Math.min(150, Math.hypot(X - x0, Y - y0) * .35 + 40);
+      svg.querySelector('path').setAttribute('d', `M${x0},${y0} Q${(x0 + X) / 2},${(y0 + Y) / 2 - 2 * H} ${X},${Y}`);
+    };
+    aimTo(x0, y0 - 70);
+    const move = e => aimTo(e.clientX, e.clientY);
+    const click = e => { e.preventDefault(); e.stopPropagation(); const t = seatAt(e.clientX, e.clientY); if (t != null) { store.set('pta_lastthr', k); socket.emit('throw', { to: t, item: k }); endAim(); } else if (!e.target.closest('.seat')) endAim(); };
+    const key = e => { if (e.key === 'Escape') endAim(); };
+    document.addEventListener('pointermove', move); document.addEventListener('click', click, true); document.addEventListener('keydown', key);
+    AIM = { stop() { document.removeEventListener('pointermove', move); document.removeEventListener('click', click, true); document.removeEventListener('keydown', key); ret.remove(); svg.remove(); chip.remove(); document.body.classList.remove('aiming'); } };
+  }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeThrowMenu(); });
 
   // ---- effetti speciali dei lanci (come su PokerStars) ----
@@ -1379,7 +1432,7 @@
     pugno:     { word: 'POW!',   sound: 'thud',   bits: ['#ffffff', '#ff5a3c', '#ffd54a'], stain: false, stuck: false, hit: 3, icons: ['⭐', '💥'] },
     pizza:     { word: 'SPLAT!', sound: 'wet',    bits: ['#e07a2e', '#f2c14e', '#c0392b'], stain: true, stuck: true,  hit: 1 },
     birra:     { word: 'SPLASH!', sound: 'splash', bits: ['#e0a526', '#fff3c4', '#ffffff'], stain: true, stuck: true, hit: 1, icons: ['🫧'] },
-    rosa:      { word: 'OH!',    sound: 'chime',  bits: ['#e0527a', '#ff8fb1'],            stain: false, stuck: true, hit: 0, icons: ['🌸', '💖'] },
+    rosa:      { word: 'OH!',    sound: 'chime',  bits: ['#e0527a', '#ff8fb1'],            stain: false, stuck: true, hit: 1, petals: '#d61f3c', icons: ['💖'] },
     bacio:     { word: 'MUAH!',  sound: 'kiss',   bits: ['#ff6fa5', '#ff9ec4'],            stain: false, stuck: true, hit: 0, icons: ['💖', '💗'] },
     spaghetti: { word: 'SPLAT!', sound: 'wet',    bits: ['#e8a33d', '#c0392b', '#f2d27a'], stain: true, stuck: true,  hit: 1 },
     gelato:    { word: 'SPLAT!', sound: 'wet',    bits: ['#ffc1d6', '#fff1d8', '#ffffff'], stain: true, stuck: true,  hit: 1, icons: ['🍓'] },
@@ -1396,6 +1449,12 @@
     ferro:     { word: 'FORTUNA!', sound: 'chime', bits: ['#ffd54a', '#fff3b0', '#ffffff'], stain: false, stuck: true, hit: 0, icons: ['🍀', '✨', '🌟'] },
     ghiaccio:  { word: 'BRRR!', sound: 'splash', bits: ['#7fd6ff', '#dff3ff', '#ffffff'], stain: true, stainColor: '#5ec4f2', stuck: true, hit: 2, icons: ['🧊', '💧', '❄️'] },
     fuochi:    { word: 'EVVIVA!', sound: 'boom', bits: ['#ff4fd8', '#ffd54a', '#4cc9f0', '#7dff9a', '#ffffff'], stain: false, stuck: false, hit: 1, explode: 1, icons: ['🎆', '✨', '🎇'] },
+    secchio:   { word: 'SPLASH!', sound: 'splash', bits: ['#4cc9f0', '#8fe3ff', '#ffffff'], stain: true, stainColor: '#4cc9f0', stuck: true, hit: 2, water: true, icons: ['💧', '💦'] },
+    mattone:   { word: 'BONK!', sound: 'thud', bits: ['#c4552d', '#e08a5a', '#ffffff'], stain: false, stuck: false, hit: 3, icons: ['⭐', '💫', '🧱'] },
+    bastone:   { word: 'DOLCE!', sound: 'plop', bits: ['#e0262b', '#ffffff', '#ff7a8a'], stain: false, stuck: true, hit: 1, icons: ['🍬', '✨'] },
+    ferrocavallo: { word: 'FORTUNA!', sound: 'chime', bits: ['#c9ced6', '#ffd54a', '#ffffff'], stain: false, stuck: true, hit: 1, icons: ['🍀', '✨', '🌟'] },
+    crostata:  { word: 'SPLAT!', sound: 'wet', bits: ['#fffdf0', '#ffe9b0', '#ffffff'], stain: true, stainColor: '#fffdf0', stuck: true, hit: 1, icons: ['🍒', '☁️'] },
+    pesce:     { word: 'SLAP!', sound: 'wet', bits: ['#7fb7e6', '#cfe8ff', '#ffffff'], stain: false, stuck: true, hit: 2, water: true, icons: ['💦', '🐟'] },
     ragno:     { word: 'BRR!',   sound: 'plop',   bits: ['#2a2a2a', '#555555'],            stain: false, stuck: true, hit: 1, icons: ['🕸️', '😱'] },
   };
   const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
@@ -1478,11 +1537,23 @@
         }
       });
       word(fx.word);
+      if (fx.petals) for (let k = 0; k < 16; k++) {        // rosa: i petali si staccano e scendono ondeggiando sul tavolo
+        const pt = put('fx-petal', x1 + R(-size * .5, size * .5), y1 - R(0, size * .5)), sw = R(18, 46), fall = R(size * 1.2, size * 2.8), t = R(2000, 3400);
+        pt.style.background = fx.petals; pt.style.setProperty('--r', R(0, 90) + 'deg');
+        pt.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${sw}px), calc(-50% + ${fall * .45}px)) rotate(${R(120, 240)}deg)`, opacity: 1, offset: .45 },
+          { transform: `translate(calc(-50% - ${sw * .6}px), calc(-50% + ${fall}px)) rotate(${R(300, 560)}deg)`, opacity: 0 }], { duration: t, delay: k * 60, easing: 'ease-in-out', fill: 'forwards' });
+        gone(pt, t + k * 60 + 100);
+      }
+      if (fx.water) for (let k = 0; k < 18; k++) {         // acqua: gocce che colano giù per gravità
+        const dr = put('fx-drop', x1 + R(-size * .6, size * .6), y1 - R(size * .2, size * .7)), fall = R(size * 1.1, size * 2.4), t = R(700, 1400);
+        dr.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: .95 }, { transform: `translate(calc(-50% + ${R(-20, 20)}px), calc(-50% + ${fall}px)) scale(.6)`, opacity: 0 }], { duration: t, delay: k * 35, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+        gone(dr, t + k * 35 + 100);
+      }
       if (fx.hit) shake(b, fx.hit * 7, 150 + fx.hit * 130);
       if (fx.stain || fx.stuck) {
         const st = put('fx-stain', x1, y1); st.style.setProperty('--c', fx.stainColor || fx.bits[0]); st.style.width = st.style.height = size + 'px';
         if (fx.stain) { st.innerHTML = '<i class="blob"></i><i class="drip d1"></i><i class="drip d2"></i><i class="drip d3"></i>'; st.querySelector('.blob').style.setProperty('--c2', fx.stainColor ? '#4a4a4a' : (fx.bits[1] || fx.bits[0])); }
-        if (fx.stuck || fx.stuckEmoji) { const sk = document.createElement('span'); sk.className = 'stuck'; sk.textContent = fx.stuckEmoji || info.e; st.appendChild(sk); }
+        if (fx.stuck || fx.stuckEmoji) { const sk = document.createElement('span'); sk.className = 'stuck'; glyph(sk, fx.stuckEmoji ? { e: fx.stuckEmoji } : info); st.appendChild(sk); }
         gone(st, 5200);
       }
       hitYou();
@@ -1542,7 +1613,7 @@
     });
     let last = null;
     [3, 2, 1, 0].forEach(k => {                    // scia: tre copie sbiadite che inseguono l'oggetto
-      const f = put(k ? 'flyer ghost' : 'flyer', x0, y0, info.e);
+      const f = put(k ? 'flyer ghost' : 'flyer', x0, y0); glyph(f, info);
       const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
       an.onfinish = () => f.remove();
       if (!k) last = an;
