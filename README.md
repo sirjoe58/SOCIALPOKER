@@ -36,6 +36,9 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.20.2
+- Le puntate non coprono più le carte di nessuno (soprattutto sul telefono): si spostano verso il centro. Chat con scritte bianche.
+
 ## Novità 1.20.1
 - Sotto il microfono c'è di nuovo la videocamera: ognuno sceglie se parlare soltanto o fare videochat.
 

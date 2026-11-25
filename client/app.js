@@ -795,7 +795,14 @@
     const pos = seatXY(i, g, 1.0);
     let dx = g.cx - pos.x, dy = g.cy - pos.y; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     const bd0 = compact ? 84 : 100, lat = dy < 0 ? -dy * (compact ? 62 : (Math.abs(dx) < 0.15 ? 104 : 70)) * (dx > 0.15 ? 1 : -1) : 0;
-    return { x: pos.x + dx * bd0 + lat, y: pos.y + dy * bd0 };
+    const bp = { x: pos.x + dx * bd0 + lat, y: pos.y + dy * bd0 };
+    // la puntata non deve mai finire sulle carte di nessuno (soprattutto le tue, sul telefono): se tocca le carte di un giocatore si sposta verso il centro
+    const bw = compact ? 78 : 92, bh = 30, cw = compact ? 76 : 96, chh = compact ? 66 : 84, up = compact ? 96 : 118;
+    const rects = []; S.seats.forEach((p, j) => { if (!p) return; const q = seatXY(j, g, 1.0); rects.push({ x0: q.x - cw / 2, x1: q.x + cw / 2, y0: q.y - up, y1: q.y - up + chh }); });
+    const hit = () => rects.some(r => bp.x + bw / 2 > r.x0 && bp.x - bw / 2 < r.x1 && bp.y + bh / 2 > r.y0 && bp.y - bh / 2 < r.y1);
+    const cx = g.cx - bp.x, cy = g.cy - bp.y, cl = Math.hypot(cx, cy) || 1;
+    for (let k = 0; k < 24 && hit(); k++) { bp.x += cx / cl * 8; bp.y += cy / cl * 8; }
+    return bp;
   }
   let resultShown = 0, champShown = false, prevSeatCards = '';
   // scritte stampate sul panno: seguono una linea con la stessa forma del tavolo, un po' all'interno
