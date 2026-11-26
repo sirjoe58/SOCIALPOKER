@@ -374,15 +374,17 @@
     try {
       if (!stream.getAudioTracks().length) return;
       VM.ctx = VM.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (VM.ctx.state === 'suspended') VM.ctx.resume().catch(() => {});   // senza questo il contesto audio resta fermo e l'anello non si accende mai
       const an = VM.ctx.createAnalyser(); an.fftSize = 256; VM.ctx.createMediaStreamSource(stream).connect(an);
       VM.m.set(seat, { an, buf: new Uint8Array(an.frequencyBinCount) });
     } catch (e) {}
   }
   setInterval(() => {
     if (!VM.m.size) return;
+    if (VM.ctx && VM.ctx.state === 'suspended') VM.ctx.resume().catch(() => {});
     document.querySelectorAll('.seat').forEach(el => {
       const m = VM.m.get(+el.dataset.seat); let on = false;
-      if (m) { m.an.getByteTimeDomainData(m.buf); let mx = 0; for (const x of m.buf) mx = Math.max(mx, Math.abs(x - 128)); on = mx > 14; }
+      if (m) { m.an.getByteTimeDomainData(m.buf); let mx = 0; for (const x of m.buf) mx = Math.max(mx, Math.abs(x - 128)); on = mx > 5; }
       el.classList.toggle('speaking', on);
     });
   }, 150);
