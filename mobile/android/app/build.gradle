@@ -18,12 +18,20 @@ android {
         }
     }
     // firma unica: tutte le versioni dell'APK hanno la stessa firma
+    // La chiave di firma NON sta nel codice: arriva dai Secrets di GitHub
+    // (SOCIALPOKER_KEYSTORE_B64 / SOCIALPOKER_KEYSTORE_PASSWORD).
     signingConfigs {
         socialpoker {
-            storeFile file("socialpoker.keystore")
-            storePassword "***RIMOSSA***"
-            keyAlias "socialpoker"
-            keyPassword "***RIMOSSA***"
+            def ks = System.getenv("SOCIALPOKER_KEYSTORE_FILE")
+            def pw = System.getenv("SOCIALPOKER_KEYSTORE_PASSWORD")
+            if (ks && pw) {
+                storeFile file(ks)
+                storePassword pw
+                keyAlias "socialpoker"
+                keyPassword pw
+            } else {
+                initWith signingConfigs.debug
+            }
         }
     }
     buildTypes {
