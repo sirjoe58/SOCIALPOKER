@@ -101,11 +101,12 @@
 <section id="game" class="screen" hidden>
   <div id="spots" class="spots" hidden aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="pool p1"></i><i class="pool p2"></i><i class="pool p3"></i></div>
   <canvas id="fxCanvas" class="fx-canvas" hidden aria-hidden="true"></canvas>
-  <div id="champ" class="champ" hidden role="status"><div class="champ-top">🏆 VINCITORE 🏆</div><div id="champName" class="champ-name"></div><div class="champ-sub">tocca per chiudere</div></div>
+  <div id="champ" class="champ" hidden role="status"><div class="champ-top">🏆 VINCITORE 🏆</div><div id="champName" class="champ-name"></div><button id="champVideo" class="champ-video" type="button">🎬 Video per WhatsApp</button><div class="champ-sub">tocca per chiudere</div></div>
   <header class="topbar">
     <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
     <div class="topinfo"><b id="tCode"></b><span id="tBlinds"></span></div>
     <div class="top-right">
+      <button id="specBtn" class="icon-btn spec-btn" aria-label="Chi sta guardando" hidden>👀<span id="specN"></span></button>
       <button id="soundBtn" class="icon-btn" aria-label="Suoni">🔊</button>
       <button id="lookBtn" class="icon-btn" aria-label="Aspetto">🎨</button>
     </div>
@@ -246,6 +247,10 @@
 </aside>
 
 <!-- ============ CLASSIFICA / SERVER ============ -->
+<aside id="specSheet" class="sheet" hidden>
+  <div class="sheet-head"><h2>👀 Chi sta guardando</h2><button class="icon-btn close" data-close="specSheet" aria-label="Chiudi">✕</button></div>
+  <ol id="specList" class="board-list"></ol>
+</aside>
 <aside id="boardSheet" class="sheet" hidden>
   <div class="sheet-head"><h2>Classifica generale</h2><button class="icon-btn close" data-close="boardSheet" aria-label="Chiudi">✕</button></div>
   <ol id="globalBoard" class="board-list"></ol>

@@ -1083,3 +1083,10 @@ body.aiming, body.aiming .seat { cursor: crosshair; }
 .fx-drop { position: fixed; z-index: 72; pointer-events: none; width: 9px; height: 13px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: linear-gradient(#bff0ff, #2fb6ea); }
 .flyer svg, .fx-stain .stuck svg { width: 1em; height: 1em; display: block; }
 .flyer { display: flex; }
+
+/* v1.22 elenco spettatori per l'organizzatore */
+.spec-btn { font-size: 20px; }
+.spec-btn span { position: absolute; right: 2px; top: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #c0261b; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+.spec-kick { margin-left: auto; background: #7a1f1f; color: #fff; border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.champ-video { pointer-events: auto; background: #25d366; color: #073b1b; border: 0; border-radius: 999px; padding: 12px 22px; font: 700 16px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.5); margin-top: 8px; }
+.champ-video:disabled { opacity: .7; }

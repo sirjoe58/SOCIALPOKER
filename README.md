@@ -36,6 +36,11 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.22.0
+- Foto/colori del tavolo: se l'organizzatore aveva già imposto l'aspetto per tutti, ora la sua nuova scelta (anche la foto) viene applicata e mandata a tutti; gli altri giocatori vengono avvisati.
+- L'organizzatore (e chi ha i suoi permessi) vede il pulsante 👀 con il numero di spettatori: elenco con nomi e pulsante «Allontana».
+- A fine partita, sulla schermata del vincitore, il pulsante «Video per WhatsApp»: crea un video verticale di 7 secondi con coriandoli, fuochi, fanfara, foto e nome del vincitore, da condividere o salvare.
+
 ## Novità 1.21.1
 - Microfono: l'anello "sta parlando" è più sensibile e il rilevatore si riattiva da solo se Windows lo ferma (microfoni delle webcam a basso volume).
 

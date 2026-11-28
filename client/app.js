@@ -83,9 +83,9 @@
     b.onclick = () => { onPick(k); Sfx.click(); }; return b;
   }
   Object.entries(FELTS).forEach(([k, [l, a, z]]) => $('feltSwatches').appendChild(swatch(k, l,
-    `radial-gradient(ellipse at 50% 40%, ${a}, ${z})`, k => { felt = k; store.set('pta_felt', k); applyTheme(); })));
+    `radial-gradient(ellipse at 50% 40%, ${a}, ${z})`, k => { felt = k; store.set('pta_felt', k); lookChanged(); })));
   Object.entries(ENVS).forEach(([k, [l, bg]]) => $('envSwatches').appendChild(swatch(k, l, bg,
-    k => { env = k; store.set('pta_env', k); applyTheme(); })));
+    k => { env = k; store.set('pta_env', k); lookChanged(); })));
   // la tua foto o immagine: per il panno del tavolo e per lo sfondo
   async function shrinkImage(file, max) {
     const url = URL.createObjectURL(file);
@@ -102,6 +102,23 @@
     } finally { URL.revokeObjectURL(url); }
     throw new Error('troppo grande');
   }
+  // aspetto scelto da me, da mandare a tutti (se sono l'organizzatore)
+  function lookData() {
+    const data = { felt: felt === 'foto' && !photos.felt ? 'verde' : felt, env: env === 'foto' && !photos.env ? 'tramonto' : env };
+    if (data.felt === 'foto') data.feltImg = photos.felt;
+    if (data.env === 'foto') data.envImg = photos.env;
+    return data;
+  }
+  // ho cambiato colore/foto: se l'organizzatore aveva già imposto un aspetto per tutti, quello vinceva sulla mia scelta (e la foto sembrava «non applicata»)
+  // → l'organizzatore aggiorna l'aspetto per tutti, gli altri vengono avvisati. Ritorna true se ha dato lui un messaggio.
+  function lookChanged() {
+    applyTheme();
+    if (!(S && S.theme)) return false;
+    if (S.perms && S.perms.includes('look')) {
+      socket.emit('theme', lookData(), res => toast(res && res.ok ? 'Ora tutti vedono il tuo tavolo' : (res && res.error) || 'Operazione non riuscita'));
+    } else toast('L\'organizzatore ha scelto l\'aspetto per tutti: la tua scelta varrà quando lascerà scegliere a ognuno.');
+    return true;
+  }
   function photoSwatch(kind) {
     const b = document.createElement('label'); b.className = 'swatch photo'; b.dataset.k = 'foto';
     const i = document.createElement('i'); const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
@@ -113,7 +130,7 @@
         const d = await shrinkImage(f, kind === 'env' ? 1600 : 1200);
         photos[kind] = d; store.set(kind === 'env' ? 'pta_envimg' : 'pta_feltimg', d);
         if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); }
-        applyTheme(); toast(kind === 'env' ? 'Foto impostata come sfondo' : 'Foto impostata sul tavolo'); Sfx.click();
+        if (!lookChanged()) toast(kind === 'env' ? 'Foto impostata come sfondo' : 'Foto impostata sul tavolo'); Sfx.click();
       } catch { toast('Non riesco a usare questa immagine: prova con una foto JPG o PNG.'); }
     });
     return b;
@@ -121,7 +138,7 @@
   // se la foto c'è già: un tocco la usa, «Cambia foto» ne sceglie un'altra
   function choosePhoto(kind, b, inp) {
     const isOn = (kind === 'env' ? env : felt) === 'foto';
-    if (!isOn) { if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); } applyTheme(); Sfx.click(); }
+    if (!isOn) { if (kind === 'env') { env = 'foto'; store.set('pta_env', 'foto'); } else { felt = 'foto'; store.set('pta_felt', 'foto'); } lookChanged(); Sfx.click(); }
     else inp.click();
   }
   $('feltSwatches').appendChild(photoSwatch('felt'));
@@ -138,11 +155,8 @@
     $('lookRoomSet').hidden = !can; $('lookRoomFree').hidden = !(can && imposed);
   }
   $('lookRoomSet').addEventListener('click', () => {
-    const data = { felt: felt === 'foto' && !photos.felt ? 'verde' : felt, env: env === 'foto' && !photos.env ? 'tramonto' : env };
-    if (data.felt === 'foto') data.feltImg = photos.felt;
-    if (data.env === 'foto') data.envImg = photos.env;
     toast('Invio l\'aspetto del tavolo…');
-    socket.emit('theme', data, res => toast(res && res.ok ? 'Ora tutti vedono il tuo tavolo' : (res && res.error) || 'Operazione non riuscita'));
+    socket.emit('theme', lookData(), res => toast(res && res.ok ? 'Ora tutti vedono il tuo tavolo' : (res && res.error) || 'Operazione non riuscita'));
   });
   $('lookRoomFree').addEventListener('click', () => socket.emit('theme', null, res => toast(res && res.ok ? 'Ognuno torna a scegliere i suoi colori' : (res && res.error) || 'Operazione non riuscita')));
   applyTheme();
@@ -538,7 +552,7 @@
   function showHome() { $('game').hidden = true; $('home').hidden = false; closeSheets(); loadPlayers(); renderBack(); applyTheme(); }
 
   // fogli
-  const SHEETS = ['menu', 'boardSheet', 'serverSheet', 'avatarSheet', 'lookSheet'];
+  const SHEETS = ['menu', 'specSheet', 'boardSheet', 'serverSheet', 'avatarSheet', 'lookSheet'];
   function openSheet(id) { closeSheets(); $(id).hidden = false; }
   function closeSheets() { SHEETS.forEach(i => $(i).hidden = true); }
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).hidden = true));
@@ -1205,7 +1219,29 @@
   $('deputyRevoke').addEventListener('click', () => {
     socket.emit('deputy', { name: '' }, res => { toast(res && res.ok ? 'Permessi tolti' : (res && res.error) || 'Operazione non riuscita'); depDraft = null; });
   });
+  // l'organizzatore (e chi ha i suoi permessi) vede chi sta guardando la partita da spettatore
+  function renderSpec() {
+    const P = (S && S.perms) || [], list = ((S && S.spectators) || []).filter(x => x.name !== S.myName);
+    const show = !!(S && P.length && list.length);
+    $('specBtn').hidden = !show; $('specN').textContent = show ? list.length : '';
+    if ($('specSheet').hidden || !S) return;
+    const ol = $('specList'); ol.innerHTML = '';
+    if (!list.length) { ol.innerHTML = '<li class="empty"><span>Nessuno sta guardando.</span></li>'; return; }
+    list.forEach(x => {
+      const li = boardRow(x.name + (x.host ? ' ★' : ''), 0, '', x.avatar);
+      li.querySelector('.v').remove();
+      if (P.includes('kick') && !x.host) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'spec-kick'; b.textContent = 'Allontana';
+        b.onclick = () => { if (!confirm(`Allontanare ${x.name}? Non potrà rientrare in questo tavolo.`)) return;
+          socket.emit('kick', x.name, res => toast(res && res.ok ? `${x.name} è stato allontanato` : (res && res.error) || 'Operazione non riuscita')); };
+        li.appendChild(b);
+      }
+      ol.appendChild(li);
+    });
+  }
+  $('specBtn').addEventListener('click', () => { openSheet('specSheet'); renderSpec(); });
   function renderMenu() {
+    renderSpec();
     const ol = $('tableBoard'); ol.innerHTML = '';
     S.seats.filter(Boolean).sort((a, b) => b.net - a.net)
       .forEach(p => ol.appendChild(boardRow(p.name, p.net, `${fmt(p.stack)} fiches` + (p.buyins > 1 ? ` · ${p.buyins - 1} ${p.buyins > 2 ? 'rientri' : 'rientro'}` : ''), p.avatar)));
@@ -1747,6 +1783,94 @@
   let finalOn = false, champKey = '', champTimer = 0;
   function closeChamp() { $('champ').hidden = true; clearTimeout(champTimer); spawners = []; $('spots').hidden = !(S && S.final && !S.champion); }
   $('champ').addEventListener('click', closeChamp);
+
+  // ---- video dei festeggiamenti: lo disegniamo noi su un canvas e lo registriamo (verticale, ~7 secondi) per condividerlo su WhatsApp ----
+  async function victoryVideo(name, avatar) {
+    const W = 540, H = 960, FPS = 30, DUR = 7;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    let avBmp = null;
+    try { const r = await fetch(new URL(avSrc(avatar), location.href).href); avBmp = await createImageBitmap(await r.blob()); } catch {}
+    let stream = cv.captureStream(FPS), actx = null;
+    try {                                                   // fanfara sintetica registrata insieme al video
+      actx = new (window.AudioContext || window.webkitAudioContext)(); const dest = actx.createMediaStreamDestination(), g = actx.createGain(); g.gain.value = .5; g.connect(dest);
+      const t0 = actx.currentTime + .1;
+      [[523, 0], [659, .18], [784, .36], [1047, .56], [784, 1.0], [1047, 1.2], [1319, 1.5]].forEach(([f, t], i) => {
+        const o = actx.createOscillator(), e = actx.createGain(); o.type = i > 3 ? 'triangle' : 'square'; o.frequency.value = f;
+        e.gain.setValueAtTime(0, t0 + t); e.gain.linearRampToValueAtTime(.4, t0 + t + .03); e.gain.exponentialRampToValueAtTime(.001, t0 + t + (i === 6 ? 1.6 : .4));
+        o.connect(e); e.connect(g); o.start(t0 + t); o.stop(t0 + t + 1.8);
+      });
+      for (let k = 0; k < 9; k++) {                          // scoppi dei fuochi d'artificio
+        const t = t0 + 1.4 + k * .55, n = actx.createBufferSource(), b = actx.createBuffer(1, actx.sampleRate * .35, actx.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+        n.buffer = b; const e = actx.createGain(); e.gain.value = .35; n.connect(e); e.connect(g); n.start(t);
+      }
+      dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+    } catch { actx = null; }
+    const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = (window.MediaRecorder && mimes.find(m => MediaRecorder.isTypeSupported(m))) || '';
+    if (!mime) throw new Error('nessun formato video disponibile');
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 }), chunks = [];
+    rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    const done = new Promise(ok => { rec.onstop = ok; });
+
+    const P = [];                                            // coriandoli e scintille
+    const R = (a, b) => a + Math.random() * (b - a), COLORS = ['#ffd54a', '#ff4d6d', '#4dd2ff', '#7dff6b', '#c77dff', '#ff9f1c', '#ffffff'];
+    const burst = (x, y) => { const col = COLORS[Math.floor(R(0, COLORS.length))]; for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283, v = R(80, 260); P.push({ k: 's', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: i % 3 ? col : '#fff', life: R(1, 1.8), age: 0 }); } };
+    const shortName = String(name || '').toUpperCase();
+    let last = performance.now(), start = last, nextBurst = .8, confAcc = 0;
+    rec.start(200);
+    await new Promise(ok => {
+      const frame = now => {
+        const t = (now - start) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
+        // sfondo con raggi di luce che girano
+        const bg = c.createRadialGradient(W / 2, H * .42, 40, W / 2, H * .42, H * .75); bg.addColorStop(0, '#5a1a2a'); bg.addColorStop(1, '#0d0608'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+        c.save(); c.translate(W / 2, H * .42); c.rotate(t * .25);
+        for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.fillStyle = 'rgba(255,213,74,.07)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-60, -H); c.lineTo(60, -H); c.fill(); } c.restore();
+        // fuochi e coriandoli
+        if (t > nextBurst && t < DUR - .8) { burst(R(W * .15, W * .85), R(H * .12, H * .4)); nextBurst += R(.45, .7); }
+        confAcc += dt * 60; while (confAcc >= 1) { confAcc--; P.push({ k: 'c', x: R(0, W), y: -10, vx: R(-30, 30), vy: R(120, 260), c: COLORS[Math.floor(R(0, COLORS.length))], w: R(6, 12), a: R(0, 6.3), va: R(-8, 8) }); }
+        for (let i = P.length - 1; i >= 0; i--) {
+          const q = P[i]; q.x += q.vx * dt; q.y += q.vy * dt;
+          if (q.k === 's') { q.vy += 120 * dt; q.age += dt; if (q.age > q.life) { P.splice(i, 1); continue; } c.globalAlpha = 1 - q.age / q.life; c.fillStyle = q.c; c.fillRect(q.x - 2, q.y - 2, 4, 4); c.globalAlpha = 1; }
+          else { q.a += q.va * dt; if (q.y > H + 20) { P.splice(i, 1); continue; } c.save(); c.translate(q.x, q.y); c.rotate(q.a); c.fillStyle = q.c; c.fillRect(-q.w / 2, -q.w / 4, q.w, q.w / 2); c.restore(); }
+        }
+        // testi che entrano uno dopo l'altro
+        const pop = (t0, f) => { const u = Math.max(0, Math.min(1, (t - t0) / .5)); return u ? f(u, 1 + .35 * Math.sin(u * Math.PI) * (1 - u)) : null; };
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 12;
+        pop(.1, (u, sc) => { c.save(); c.translate(W / 2, H * .17); c.scale(sc * u, sc * u); c.font = '120px serif'; c.fillText('🏆', 0, 0); c.restore(); });
+        pop(.5, (u, sc) => { c.save(); c.translate(W / 2, H * .30); c.scale(sc, sc); c.globalAlpha = u; c.fillStyle = '#ffd54a'; c.font = '700 54px system-ui, sans-serif'; c.fillText('VINCITORE', 0, 0); c.restore(); });
+        pop(.9, (u, sc) => {
+          const cy = H * .46, r = 92; c.save(); c.translate(W / 2, cy); c.scale(sc * u, sc * u);
+          c.beginPath(); c.arc(0, 0, r + 8, 0, 6.283); c.fillStyle = '#ffd54a'; c.fill();
+          c.save(); c.beginPath(); c.arc(0, 0, r, 0, 6.283); c.clip(); if (avBmp) c.drawImage(avBmp, -r, -r, r * 2, r * 2); else { c.fillStyle = '#7a1f1f'; c.fillRect(-r, -r, r * 2, r * 2); c.font = '90px serif'; c.fillText('🃏', 0, 0); } c.restore(); c.restore(); });
+        pop(1.3, (u, sc) => { c.save(); c.translate(W / 2, H * .64); c.scale(sc, sc); c.globalAlpha = u; c.fillStyle = '#fff'; let fs = 76; c.font = `800 ${fs}px system-ui, sans-serif`; while (c.measureText(shortName).width > W - 60 && fs > 24) { fs -= 4; c.font = `800 ${fs}px system-ui, sans-serif`; } c.fillText(shortName, 0, 0); c.restore(); });
+        pop(1.9, (u) => { c.globalAlpha = u; c.fillStyle = '#ffe9a8'; c.font = '600 34px system-ui, sans-serif'; c.fillText('ha vinto la partita! 🎉', W / 2, H * .73); c.globalAlpha = 1; });
+        c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '600 26px system-ui, sans-serif'; c.fillText('♠ ♥  SOCIALPOKER  ♦ ♣', W / 2, H * .93);
+        if (t >= DUR) return ok(); requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    rec.stop(); await done; stream.getTracks().forEach(t => t.stop()); if (actx) actx.close().catch(() => {});
+    const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    return { blob, ext: /mp4/.test(mime) ? 'mp4' : 'webm' };
+  }
+  window.__ptaTest = { victoryVideo };   // solo per i collaudi automatici
+  async function shareVictory() {
+    const ch = S && S.champion; if (!ch) return;
+    const btn = $('champVideo'); btn.disabled = true; btn.textContent = '🎬 Preparo il video…';
+    try {
+      const { blob, ext } = await victoryVideo(ch.name, ch.avatar);
+      const file = new File([blob], `Vincitore-${ch.name.replace(/[^\w]+/g, '_')}.${ext}`, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'SOCIALPOKER', text: `🏆 ${ch.name} ha vinto la partita!` }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      toast('Video salvato (cartella Download): invialo su WhatsApp dal tuo telefono o da WhatsApp Web.');
+    } catch (e) { toast('Non riesco a creare il video su questo dispositivo.'); }
+    finally { btn.disabled = false; btn.textContent = '🎬 Video per WhatsApp'; }
+  }
+  $('champVideo').addEventListener('click', e => { e.stopPropagation(); clearTimeout(champTimer); shareVictory(); });
   function endgameFx(first) {
     const final = !!(S && S.final), ch = S && S.champion ? S.champion : null;
     $('finalBanner').hidden = !(final && !ch);
