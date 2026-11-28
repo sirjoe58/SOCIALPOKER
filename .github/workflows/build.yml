@@ -41,8 +41,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload in-preparazione desktop/dist/*.exe --clobber
 
+  # Android si compila solo su richiesta: "[android]" nel messaggio del commit.
   android:
     needs: prepare
+    if: contains(github.event.head_commit.message, '[android]') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +102,7 @@ jobs:
 
   release:
     needs: [windows, android, mac]
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result == 'success' }}
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result != 'failure' && needs.mac.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -113,4 +115,4 @@ jobs:
           gh release delete ultima-versione --yes --cleanup-tag || true
           gh release edit in-preparazione --tag ultima-versione --target ${{ github.sha }} --draft=false \
             --title "Ultima versione $VER" \
-            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Android: PokerTraAmici-Android.apk · Mac: PokerTraAmici-Mac.dmg."
+            --notes "Versione $VER, creata automaticamente il $(date +'%d/%m/%Y %H:%M'). Windows: PokerTraAmici-Windows-Setup.exe · Mac: PokerTraAmici-Mac.dmg (se presente) · Android: PokerTraAmici-Android.apk (solo quando richiesto)."
