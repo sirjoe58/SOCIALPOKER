@@ -1006,7 +1006,7 @@ body { font-family: Georgia, 'Times New Roman', serif; }
 #game .icon-btn { background: var(--cream) !important; color: var(--ink2) !important; border: 2px solid var(--gold) !important; }
 .table { background: linear-gradient(180deg, var(--wood-a), var(--wood-b)) !important; box-shadow: 0 0 0 4px #2b1a0e, 0 14px 22px rgba(0,0,0,.4), inset 0 3px 3px rgba(255,255,255,.25) !important; }
 .table::before, .table::after { display: none !important; }
-.felt { background: radial-gradient(ellipse at 50% 40%, var(--felt-a), var(--felt-b) 80%) !important; box-shadow: 0 0 0 3px var(--gold), inset 0 0 50px rgba(0,0,0,.5) !important; }
+.felt { background: var(--felt-bg, radial-gradient(ellipse at 50% 40%, var(--felt-a), var(--felt-b) 80%)) !important; box-shadow: 0 0 0 3px var(--gold), inset 0 0 50px rgba(0,0,0,.5) !important; }
 .felt::before { opacity: .25 !important; }
 .plate { background: var(--cream) !important; border: 2px solid var(--gold) !important; border-radius: 12px !important; box-shadow: 0 4px 8px rgba(0,0,0,.3) !important; }
 .seat .nm { color: var(--ink2) !important; font-weight: 700; } .seat .st { color: var(--wine) !important; font-weight: 800; }
