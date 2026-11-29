@@ -75,6 +75,7 @@ window.Sfx = (() => {
     raise() { S.chips(5); tone({ type: 'sine', f0: 120, f1: 70, dur: 0.12, vol: 0.2 }); },
     allin() { noise({ dur: 0.3, vol: 0.15, from: 700, to: 3500, q: 0.8 }); S.chips(9); tone({ type: 'sine', f0: 110, f1: 60, t: 0.05, dur: 0.25, vol: 0.25 }); },
     turn() { tone({ type: 'sine', f0: 1046.5, dur: 0.4, vol: 0.22 }); tone({ type: 'sine', f0: 1568, t: 0.01, dur: 0.3, vol: 0.08 }); tone({ type: 'sine', f0: 1046.5, t: 0.22, dur: 0.5, vol: 0.18 }); },
+    alarm() { [0, 0.2, 0.4].forEach((t, i) => { tone({ type: 'square', f0: i % 2 ? 660 : 990, t, dur: 0.16, vol: 0.12 }); tone({ type: 'sine', f0: i % 2 ? 330 : 495, t, dur: 0.16, vol: 0.12 }); }); },
     tick() { tone({ type: 'sine', f0: 1500, f1: 1200, dur: 0.035, vol: 0.09 }); noise({ dur: 0.015, vol: 0.06, from: 4000, to: 3000, q: 2 }); },
     win() {
       S.chips(7); S.chips(5);

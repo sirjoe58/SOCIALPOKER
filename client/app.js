@@ -181,8 +181,8 @@
   $('thrToggle').onclick = () => { store.set('pta_thr', store.get('pta_thr', '1') === '1' ? '0' : '1'); updFx(); Sfx.click(); };
   updFx();
   // stile del tavolo: Classico (crema e legno) oppure Stars (antracite, targhette scure a pillola, tavolo verde con bordo scuro)
-  const updStyle = () => { const st = store.get('pta_style', 'classico') === 'stars'; document.documentElement.classList.toggle('st-stars', st); $('styleToggle').textContent = 'Stile: ' + (st ? 'Stars (scuro)' : 'Classico (crema)'); };
-  $('styleToggle').onclick = () => { store.set('pta_style', store.get('pta_style', 'classico') === 'stars' ? 'classico' : 'stars'); updStyle(); Sfx.click(); };
+  const updStyle = () => { const st = store.get('pta_style', 'stars') === 'stars'; document.documentElement.classList.toggle('st-stars', st); $('styleToggle').textContent = 'Stile: ' + (st ? 'Stars (scuro)' : 'Classico (crema)'); };
+  $('styleToggle').onclick = () => { store.set('pta_style', store.get('pta_style', 'stars') === 'stars' ? 'classico' : 'stars'); updStyle(); Sfx.click(); };
   updStyle();
   $('soundToggle').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); };
   $('soundVol').oninput = e => Sfx.setVolume(e.target.value / 100);
@@ -1154,10 +1154,10 @@
     if (S && S.deadline && S.toAct >= 0) {
       const left = S.deadline - (Date.now() + clockOffset);
       const ava = document.querySelector('.seat.turn .ava');
-      if (ava) ava.style.setProperty('--t', Math.max(0, Math.min(100, left / 300)));
+      if (ava) { ava.style.setProperty('--t', Math.max(0, Math.min(100, left / 300))); ava.classList.toggle('urgent', left > 0 && left < 5000); }
       if (S.legal && left < 5500 && left > 0) {
         const sec = Math.ceil(left / 1000);
-        if (sec !== lastTick) { lastTick = sec; Sfx.tick(); }
+        if (sec !== lastTick) { lastTick = sec; if (sec <= 5) Sfx.alarm(); else Sfx.tick(); }
       }
     }
     requestAnimationFrame(loop);
@@ -1549,6 +1549,17 @@
       try { navigator.vibrate && navigator.vibrate(fx.hit > 1 ? [60, 40, 80] : 70); } catch {}
     };
 
+    // effetti cartoon: gelatina sul bersaglio, nuvolette bianche, stelline che girano, "giramento" di testa
+    const jelly = el => { if (!el || !el.isConnected) return; el.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.35,.65)', offset: .15 }, { transform: 'scale(.75,1.3)', offset: .32 },
+      { transform: 'scale(1.18,.85)', offset: .5 }, { transform: 'scale(.93,1.08)', offset: .7 }, { transform: 'scale(1,1)' }], { duration: 750, easing: 'ease-out' }); };
+    const puff = (x, y, sz, t = 600, col) => { const p = put('fx-puff', x, y); p.style.width = p.style.height = sz + 'px'; if (col) p.style.background = col;
+      p.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: .95 }, { transform: `translate(calc(-50% + ${R(-14, 14)}px), calc(-50% + ${R(-26, -6)}px)) scale(1.5)`, opacity: 0 }], { duration: t, easing: 'ease-out', fill: 'forwards' }); gone(p, t + 80); };
+    const dizzy = (x, y) => { const w = put('fx-dizzy', x, y - size * .55); w.innerHTML = '<s>⭐</s><s>✨</s><s>⭐</s>'; gone(w, 2000); };
+    const starburst = (x, y, rad) => { for (let k = 0; k < 10; k++) { const e = put('fx-icon', x, y, k % 2 ? '⭐' : '✨'), ang = k / 10 * Math.PI * 2 + R(-.2, .2), dd = R(rad * .7, rad * 1.3);
+      e.style.fontSize = R(16, 28) + 'px';
+      e.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dd}px), calc(-50% + ${Math.sin(ang) * dd}px)) scale(1.3) rotate(${R(180, 540)}deg)`, opacity: 1, offset: .6 },
+        { transform: `translate(calc(-50% + ${Math.cos(ang) * dd * 1.15}px), calc(-50% + ${Math.sin(ang) * dd * 1.15 + 18}px)) scale(.3) rotate(${R(540, 720)}deg)`, opacity: 0 }], { duration: R(800, 1100), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); gone(e, 1300); } };
+
     // 1) si vede chi sta lanciando: anello, nome e traiettoria tratteggiata fino al bersaglio
     const ringAt = (x, y, w) => { const r = put('fx-ring', x, y); r.style.setProperty('--c', info.c); r.style.width = r.style.height = w + 'px'; gone(r, 650); };
     const who = put('fx-who', x0, y0 - ra.height * .95, `${fromName} ${info.e}`); who.style.setProperty('--c', info.c);
@@ -1569,8 +1580,11 @@
     // 2) impatto comune: onda, schizzi, scritta, colpo all'avatar, macchia che cola
     const impact = () => {
       Sfx.impact(fx.sound);
-      ringAt(x1, y1, size);
+      ringAt(x1, y1, size); setTimeout(() => ringAt(x1, y1, size * 1.5), 110);
       bits(x1, y1, 16, size * 1.7, fx.bits);
+      jelly(b); starburst(x1, y1, size * 1.2);
+      for (let k = 0; k < 6; k++) setTimeout(() => puff(x1 + R(-size * .5, size * .5), y1 + R(-size * .4, size * .4), R(size * .5, size * .9)), k * 40);
+      if (fx.hit) setTimeout(() => dizzy(x1, y1), 250);
       (fx.icons || []).forEach((ic, k) => {
         for (let j = 0; j < 3; j++) {
           const e = put('fx-icon', x1, y1, ic), ang = R(0, Math.PI * 2), dd = R(size * .6, size * 1.5), t = R(900, 1500);
@@ -1653,9 +1667,11 @@
     const spin = (Math.random() < .5 ? -1 : 1) * R(540, 900), STEPS = 14;
     const path = alpha => Array.from({ length: STEPS + 1 }, (_, k) => {
       const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = .7 + 1.1 * Math.sin(Math.PI * t) ** 2;
-      return { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sc}) rotate(${spin * t}deg)`, opacity: alpha };
+      const sq = .22 * Math.sin(t * Math.PI * 6), end = t > .93 ? 1 - (t - .93) * 5 : 1;      // gomma: si schiaccia e si allunga mentre vola
+      return { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sc * (1 + sq) * end}, ${sc * (1 - sq) * (t > .93 ? 1 + (t - .93) * 5 : 1)}) rotate(${spin * t}deg)`, opacity: alpha };
     });
     let last = null;
+    for (let k = 1; k <= 8; k++) setTimeout(() => { const t = k / 9, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t - 4 * H * t * (1 - t); puff(px, py, 18 + 10 * Math.sin(Math.PI * t), 520); }, dur * k / 9);
     [3, 2, 1, 0].forEach(k => {                    // scia: tre copie sbiadite che inseguono l'oggetto
       const f = put(k ? 'flyer ghost' : 'flyer', x0, y0); glyph(f, info);
       const an = f.animate(path(k ? .38 - k * .1 : 1), { duration: dur, delay: k * 45, easing: 'cubic-bezier(.35,.05,.65,.95)', fill: 'both' });
@@ -1683,7 +1699,7 @@
       const w = el.offsetWidth, h = el.offsetHeight;
       el.style.left = clamp(x, 0, innerWidth - w) + 'px'; el.style.top = clamp(y, 0, innerHeight - h) + 'px';
     }
-    function home() { place(6, Math.round(innerHeight * .34)); }
+    function home() { if (innerWidth <= 480 && innerHeight > innerWidth) place(54, 6); else place(6, Math.round(innerHeight * .34)); }
     function load() {
       let p = null; try { p = JSON.parse(store.get(KEY, 'null')); } catch {}
       if (p && typeof p.x === 'number') place(p.x * innerWidth, p.y * innerHeight); else home();
@@ -1860,7 +1876,7 @@
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     return { blob, ext: /mp4/.test(mime) ? 'mp4' : 'webm' };
   }
-  window.__ptaTest = { victoryVideo };   // solo per i collaudi automatici
+  window.__ptaTest = { victoryVideo, onThrow, get S() { return S; } };   // solo per i collaudi automatici
   async function shareVictory() {
     const ch = S && S.champion; if (!ch) return;
     const btn = $('champVideo'); btn.disabled = true; btn.textContent = '🎬 Preparo il video…';

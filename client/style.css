@@ -1136,3 +1136,40 @@ html.st-stars .seat.sl .ava { left: 112px; } html.st-stars .seat.sr .ava { left:
 html.st-stars .seat .hole { top: -10px; z-index: 3; } html.st-stars .seat .hole.mine { top: -18px; }
 html.st-stars .seat .hv { top: calc(100% + 6px); }
 html.st-stars .seat-cam { left: auto !important; right: 130px !important; } html.st-stars .seat-throw { right: 6px; top: -10px; }
+
+/* v1.24 telefono in verticale: la barra codice/bui sta in alto in una riga e non copre piu' le carte comuni */
+@media (max-width: 480px) and (orientation: portrait) {
+  .topinfo { width: calc(100vw - 54px - 128px) !important; padding: 3px 8px 4px !important; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; }
+  .topinfo::before { display: none; }
+  .topinfo b { font-size: 13px; }
+  .topinfo #tBlinds { display: inline !important; }
+  .topinfo i.ti { display: inline !important; margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 10.5px; }
+  .topinfo i.ti + i.ti { border: 0 !important; padding: 0 !important; }
+  /* carte comuni sempre libere: le mie carte non le coprono piu' */
+  .board-wrap { transform: translateY(-26px) !important; }
+}
+
+/* v1.24 anello del tempo: piu' spesso, rosso e viola lampeggiante; negli ultimi 5 secondi lampeggia piu' veloce */
+.ava::before { inset: -8px !important; background: conic-gradient(var(--tc1, #ff1744) calc(var(--t, 100) * 1%), rgba(255,255,255,.14) 0) !important;
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%) !important; mask: radial-gradient(circle, transparent 54%, #000 56%) !important; }
+.seat.turn .ava::before { display: block; animation: ringblink .8s steps(1) infinite; box-shadow: none !important; filter: drop-shadow(0 0 6px #ff1744); }
+.ava.urgent::before { animation-duration: .25s; }
+@keyframes ringblink { 0% { --tc1: #ff1744; } 50% { --tc1: #b026ff; } }
+.seat.turn .ava img { border-color: #ff3d6e !important; box-shadow: 0 0 14px rgba(176,38,255,.8) !important; }
+
+/* v1.24 lanci stile cartoon: contorno spesso, nuvolette, scritte "fumetto" a stella, stelline che girano */
+.flyer { filter: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(0 5px 4px rgba(0,0,0,.55)) !important; }
+.flyer.ghost { filter: none !important; }
+.fx-puff { position: fixed; z-index: 67; pointer-events: none; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #e9eef7 60%, #c9d2e3); box-shadow: 0 0 0 2px rgba(60,60,80,.35); }
+.fx-dizzy { position: fixed; z-index: 77; pointer-events: none; width: 60px; height: 20px; transform: translate(-50%, -50%); animation: fx-dz-out .4s ease-in 1.6s forwards; }
+.fx-dizzy s { position: absolute; left: 50%; top: 50%; text-decoration: none; font-size: 18px; line-height: 1; animation: fx-orbit 1s linear infinite; }
+.fx-dizzy s:nth-child(2) { animation-delay: -.33s; } .fx-dizzy s:nth-child(3) { animation-delay: -.66s; }
+@keyframes fx-orbit { 0% { transform: translate(-50%,-50%) translate(26px, 0) scale(1); } 25% { transform: translate(-50%,-50%) translate(0, 7px) scale(1.25); } 50% { transform: translate(-50%,-50%) translate(-26px, 0) scale(1); } 75% { transform: translate(-50%,-50%) translate(0, -7px) scale(.75); } 100% { transform: translate(-50%,-50%) translate(26px, 0) scale(1); } }
+@keyframes fx-dz-out { to { opacity: 0; } }
+.fx-word { -webkit-text-stroke: 2.5px #1d120c; font-size: 24px; text-transform: uppercase; transform-origin: center; }
+.fx-word i { inset: -16px -22px; clip-path: polygon(50% 0, 60% 14%, 76% 4%, 77% 22%, 96% 20%, 88% 38%, 100% 50%, 88% 62%, 96% 80%, 77% 78%, 76% 96%, 60% 86%, 50% 100%, 40% 86%, 24% 96%, 23% 78%, 4% 80%, 12% 62%, 0 50%, 12% 38%, 4% 20%, 23% 22%, 24% 4%, 40% 14%); filter: none; background: linear-gradient(180deg, #fff59a, var(--c) 70%); }
+.fx-word::before { content: ''; position: absolute; inset: -21px -28px; z-index: -2; background: #1d120c; clip-path: polygon(50% 0, 60% 14%, 76% 4%, 77% 22%, 96% 20%, 88% 38%, 100% 50%, 88% 62%, 96% 80%, 77% 78%, 76% 96%, 60% 86%, 50% 100%, 40% 86%, 24% 96%, 23% 78%, 4% 80%, 12% 62%, 0 50%, 12% 38%, 4% 20%, 23% 22%, 24% 4%, 40% 14%); }
+.fx-word { color: #fff; -webkit-text-stroke: 0; text-shadow: -2px 0 #1d120c, 2px 0 #1d120c, 0 -2px #1d120c, 0 2px #1d120c, 2px 2px 0 #1d120c, -2px -2px 0 #1d120c, 2px -2px 0 #1d120c, -2px 2px 0 #1d120c; }
+.fx-ring { border-width: 7px !important; box-shadow: 0 0 0 3px #1d120c, inset 0 0 0 3px #1d120c; }
+@media (max-width: 480px) and (orientation: portrait) { .topinfo i.ti, .topinfo i.ti * { display: inline !important; white-space: nowrap; } .topinfo i.ti { margin-right: 6px !important; } #tBlinds { margin-right: 6px; } }
+@media (max-width: 480px) and (orientation: portrait) { .topinfo #tBlinds { display: block !important; width: 100%; margin: 0 !important; line-height: 1.25; } .topinfo i.ti, .topinfo i.ti * { white-space: normal !important; } .topinfo b { width: 100%; } .topinfo { font-size: 10px; } }
