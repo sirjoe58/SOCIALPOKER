@@ -1090,3 +1090,49 @@ body.aiming, body.aiming .seat { cursor: crosshair; }
 .spec-kick { margin-left: auto; background: #7a1f1f; color: #fff; border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
 .champ-video { pointer-events: auto; background: #25d366; color: #073b1b; border: 0; border-radius: 999px; padding: 12px 22px; font: 700 16px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.5); margin-top: 8px; }
 .champ-video:disabled { opacity: .7; }
+
+/* ===== v1.23: stile "Stars" (antracite, targhette scure a pillola, tavolo verde con bordo scuro, carte a 4 colori consigliate) ===== */
+html.st-stars body { font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
+html.st-stars:not(.envphoto) body { background: radial-gradient(ellipse 110% 85% at 50% 25%, #2b3150 0%, #161b30 55%, #090c17 100%) fixed !important; }
+html.st-stars #game { color: #e8eaee; }
+html.st-stars #game .icon-btn { background: rgba(255,255,255,.08) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.28) !important; }
+html.st-stars .table { background: linear-gradient(180deg, #4a4d56 0%, #26282d 45%, #0f1013 100%) !important; box-shadow: 0 0 0 2px #060608, 0 18px 30px rgba(0,0,0,.55), inset 0 2px 3px rgba(255,255,255,.28) !important; }
+html.st-stars .felt { background: var(--felt-bg, radial-gradient(ellipse 75% 70% at 50% 40%, color-mix(in srgb, var(--felt-a) 80%, white) 0%, var(--felt-a) 42%, var(--felt-b) 100%)) !important; box-shadow: 0 0 0 5px #1a1b1f, inset 0 0 45px rgba(0,0,0,.5), inset 0 8px 16px rgba(0,0,0,.35) !important; }
+html.st-stars .plate { background: linear-gradient(180deg, #30333a, #15161a) !important; border: 1px solid #40434b !important; border-radius: 999px !important; box-shadow: 0 4px 10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.1) !important; padding-left: 12px; padding-right: 12px; }
+html.st-stars .seat .nm { color: #b6bac2 !important; font-weight: 600; letter-spacing: .1px; }
+html.st-stars .seat .st { color: #fff !important; font-weight: 700; }
+html.st-stars .seat.folded .nm { color: #6cc4ff !important; }
+html.st-stars .seat.turn .plate { box-shadow: 0 0 0 2px #5cd16f, 0 0 14px rgba(92,209,111,.7) !important; }
+html.st-stars .ava img { border: 2px solid #1a1b1f !important; background: #2b2d33; box-shadow: 0 0 0 2px #4b4e57, 0 3px 8px rgba(0,0,0,.6); }
+html.st-stars .seat.turn .ava img { border-color: #5cd16f !important; }
+html.st-stars .pot, html.st-stars .bet { background: rgba(8,9,12,.8) !important; color: #fff !important; border: 0 !important; border-radius: 999px; text-shadow: none !important; }
+html.st-stars #pot, html.st-stars #pot * { color: #fff !important; }
+html.st-stars .dbtn { background: #fff !important; border: 2px solid #c9ccd3 !important; color: #22252b; font-weight: 800; }
+html.st-stars .card { border-radius: 5px !important; border: 1px solid #aaa !important; }
+html.st-stars .card.back { background: repeating-linear-gradient(45deg, #b3202a 0 4px, #cf3640 4px 8px) !important; border: 2px solid #fff !important; }
+html.st-stars .chip { background: radial-gradient(circle at 50% 50%, var(--c, #b3202a) 0 40%, rgba(255,255,255,.95) 41% 47%, var(--c, #b3202a) 48% 100%) !important; }
+html.st-stars .badge { background: #2a2c31; color: #fff; border: 1px solid #4b4e57; }
+html.st-stars .badge.fold { background: #3a3d44; color: #9fd7ff; } html.st-stars .badge.raise { background: #d6a40a !important; color: #1b1500 !important; } html.st-stars .badge.allin { background: #b3202a; color: #fff; }
+html.st-stars .btn.act-fold { background: linear-gradient(#4a4d56, #2a2c31) !important; color: #fff !important; border: 1px solid #5a5e68 !important; }
+html.st-stars .btn.act-call, html.st-stars .btn.act-raise, html.st-stars .btn.act-show { background: linear-gradient(#d3202a, #7d0b12) !important; color: #fff !important; border: 1px solid #f0545c !important; }
+html.st-stars .presets button { background: #2a2c31 !important; color: #fff !important; border: 1px solid #50545d !important; }
+html.st-stars .raise:not(.badge) { background: rgba(14,16,18,.96) !important; border: 1px solid #3b3e45 !important; }
+html.st-stars .raise .raise-top, html.st-stars .raise .raise-top span, html.st-stars .raise-top output { color: #fff !important; }
+html.st-stars .raise input[type=range] { accent-color: #d3202a !important; }
+html.st-stars .raise-go .btn.brass { background: linear-gradient(#d3202a, #7d0b12) !important; color: #fff !important; border: 1px solid #f0545c !important; }
+html.st-stars .btn.ghost, html.st-stars .btn.pre, html.st-stars .sitout { background: #26282d !important; color: #fff !important; border: 1px solid #4b4e57 !important; }
+html.st-stars .btn.pre.on { background: #3a3d44 !important; }
+html.st-stars .my-info, html.st-stars .my-info *, html.st-stars #myInfo, html.st-stars #myInfo * { color: #e8eaee !important; } html.st-stars #myInfo .made, html.st-stars .my-info .made { color: #7dffa0 !important; }
+html.st-stars .seat-cam, html.st-stars .seat-mic { background: #26282d !important; border-color: #5a5e68 !important; color: #fff; }
+html.st-stars .seat-cam.on { background: #25b85b !important; border-color: #fff !important; }
+html.st-stars .tm-head, html.st-stars .throw-menu { font-family: inherit; }
+/* Stars: l'avatar sta di lato, a cavallo della targhetta a pillola (come sui tavoli online): i posti a destra lo hanno a sinistra, gli altri a destra */
+html.st-stars .seat, html.st-stars .seat.compact { width: 152px; }
+html.st-stars .plate { width: 116px; height: 40px; box-sizing: border-box; margin: 0 auto; padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; text-align: center; z-index: 4; }
+html.st-stars .seat.sl .plate { padding-right: 34px; } html.st-stars .seat.sr .plate { padding-left: 34px; }
+html.st-stars .seat .nm { font-size: 12px; line-height: 1.15; } html.st-stars .seat .st { font-size: 14px; line-height: 1.15; }
+html.st-stars .ava, html.st-stars .seat.compact .ava { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); width: 46px; height: 46px; z-index: 5; }
+html.st-stars .seat.sl .ava { left: 112px; } html.st-stars .seat.sr .ava { left: -6px; }
+html.st-stars .seat .hole { top: -10px; z-index: 3; } html.st-stars .seat .hole.mine { top: -18px; }
+html.st-stars .seat .hv { top: calc(100% + 6px); }
+html.st-stars .seat-cam { left: auto !important; right: 130px !important; } html.st-stars .seat-throw { right: 6px; top: -10px; }

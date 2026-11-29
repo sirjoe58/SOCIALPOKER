@@ -72,6 +72,7 @@
       if (T.env === 'foto' && T.envImg) r.setProperty('--env', `linear-gradient(rgba(0,0,0,.18), rgba(0,0,0,.18)), url("${imgUrl(T.envImg)}") center / cover no-repeat`);
       else r.setProperty('--env', (ENVS[T.env] || ENVS.sala)[1]);
     }
+    document.documentElement.classList.toggle('envphoto', !!(T.env === 'foto' && T.envImg));
     document.querySelectorAll('#feltSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === felt));
     document.querySelectorAll('#envSwatches .swatch').forEach(b => b.classList.toggle('on', b.dataset.k === env));
     ['felt', 'env'].forEach(k => { const i = document.querySelector(`#${k}Swatches .swatch[data-k="foto"] i`); if (i) i.style.background = photos[k] ? `url("${photos[k]}") center / cover` : ''; });
@@ -179,6 +180,10 @@
   $('animToggle').onclick = () => { store.set('pta_anim', store.get('pta_anim', '1') === '1' ? '0' : '1'); updFx(); Sfx.click(); };
   $('thrToggle').onclick = () => { store.set('pta_thr', store.get('pta_thr', '1') === '1' ? '0' : '1'); updFx(); Sfx.click(); };
   updFx();
+  // stile del tavolo: Classico (crema e legno) oppure Stars (antracite, targhette scure a pillola, tavolo verde con bordo scuro)
+  const updStyle = () => { const st = store.get('pta_style', 'classico') === 'stars'; document.documentElement.classList.toggle('st-stars', st); $('styleToggle').textContent = 'Stile: ' + (st ? 'Stars (scuro)' : 'Classico (crema)'); };
+  $('styleToggle').onclick = () => { store.set('pta_style', store.get('pta_style', 'classico') === 'stars' ? 'classico' : 'stars'); updStyle(); Sfx.click(); };
+  updStyle();
   $('soundToggle').onclick = () => { Sfx.setEnabled(!Sfx.enabled); updSound(); };
   $('soundVol').oninput = e => Sfx.setVolume(e.target.value / 100);
   $('soundTest').onclick = () => { if (!Sfx.enabled) { Sfx.setEnabled(true); updSound(); } Sfx.demo(); };
@@ -886,6 +891,7 @@
       el.className = 'seat' + (compact ? ' compact' : '') + (S.toAct === i ? ' turn' : '') + (p.inHand && p.folded && S.phase !== 'waiting' ? ' folded' : '')
         + (!p.connected ? ' away' : '') + (p.sitOut && p.stack > 0 ? ' sitout' : (p.sittingOut ? (p.stack > 0 ? ' waiting' : ' out') : '')) + (winners.has(i) ? ' winner' : '') + (p.allIn && p.inHand && ['preflop', 'flop', 'turn', 'river'].includes(S.phase) ? ' allin' : '');
       el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px';
+      el.classList.add(pos.x > g.cx + 8 ? 'sr' : 'sl');          // lato dell'avatar nello stile Stars: i posti a destra lo hanno a sinistra
       el.dataset.seat = i;
       const ava = document.createElement('div'); ava.className = 'ava'; if (!vcAttach(ava, i, p)) ava.appendChild(avImg(p.avatar));
       if (S.toAct === i && S.phase !== 'showdown') { const ar = document.createElement('div'); ar.className = 'turn-arrow'; ar.setAttribute('aria-label', 'Tocca a ' + p.name); el.appendChild(ar); }
