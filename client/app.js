@@ -1401,7 +1401,9 @@
     ['sveglia', '⏰', '#ff5a3c', SVGS.sveglia], ['fazzoletti', '🧻', '#ffffff', SVGS.fazzoletti], ['ferro', '🧲', '#d4af37'], ['ghiaccio', '🧊', '#7fd6ff', SVGS.ghiaccio], ['fuochi', '🎆', '#ff4fd8'],
     ['secchio', '🪣', '#4cc9f0', SVGS.secchio], ['mattone', '🧱', '#c4552d', SVGS.mattone], ['bastone', '🍭', '#e0262b', SVGS.bastone], ['ferrocavallo', '🐴', '#b8bcc4', SVGS.ferrocavallo],
     ['crostata', '🥧', '#fff1d8', SVGS.crostata], ['pesce', '🐟', '#7fb7e6', SVGS.pesce],
+    ['spazzatura', '🗑️', '#4fb36a'], ['maialino', '🐷', '#ff9fb7'], ['gallina', '🐔', '#fff4d6'],
   ];
+  THROWS.forEach(t => { const art = (window.THROWART || {})[t[0]]; if (art) t[3] = art; });     // sprite cartoon (throwart.js)
   const throwInfo = Object.fromEntries(THROWS.map(([k, e, c, svg]) => [k, { e, c, svg }]));
   const glyph = (el, info, fallback) => { if (info.svg) el.innerHTML = info.svg; else el.textContent = fallback || info.e; return el; };
   function closeThrowMenu() { $('throwMenu').hidden = true; }
@@ -1498,7 +1500,10 @@
     bastone:   { word: 'DOLCE!', sound: 'plop', bits: ['#e0262b', '#ffffff', '#ff7a8a'], stain: false, stuck: true, hit: 1, icons: ['🍬', '✨'] },
     ferrocavallo: { word: 'FORTUNA!', sound: 'chime', bits: ['#c9ced6', '#ffd54a', '#ffffff'], stain: false, stuck: true, hit: 1, icons: ['🍀', '✨', '🌟'] },
     crostata:  { word: 'SPLAT!', sound: 'wet', bits: ['#fffdf0', '#ffe9b0', '#ffffff'], stain: true, stainColor: '#fffdf0', stuck: true, hit: 1, icons: ['🍒', '☁️'] },
-    pesce:     { word: 'SLAP!', sound: 'wet', bits: ['#7fb7e6', '#cfe8ff', '#ffffff'], stain: false, stuck: true, hit: 2, water: true, icons: ['💦', '🐟'] },
+    pesce:     { word: 'SLAP!', sound: 'wet', bits: ['#7fb7e6', '#cfe8ff', '#ffffff'], hit: 2, water: true, act: 'pesce' },
+    spazzatura:{ word: 'BLEAH!', sound: 'plop', bits: ['#5a8a3a', '#e8dcc4', '#ffe14d'], hit: 1, act: 'spazzatura' },
+    maialino:  { word: 'OINK!',  sound: 'plop', bits: ['#ffb3c6', '#ffffff'], hit: 1, act: 'maialino' },
+    gallina:   { word: 'COCCODÈ!', sound: 'plop', bits: ['#ffffff', '#ffe3a0'], hit: 1, act: 'gallina' },
     ragno:     { word: 'BRR!',   sound: 'plop',   bits: ['#2a2a2a', '#555555'],            stain: false, stuck: true, hit: 1, icons: ['🕸️', '😱'] },
   };
   const STAR = 'polygon(50% 0%,60% 18%,78% 6%,76% 27%,97% 24%,85% 42%,100% 55%,82% 62%,90% 82%,70% 76%,62% 96%,50% 80%,38% 96%,30% 76%,10% 82%,18% 62%,0% 55%,15% 42%,3% 24%,24% 27%,22% 6%,40% 18%)';
@@ -1540,9 +1545,9 @@
       ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
       gone(w, 1350);
     };
-    const shake = (el, amp, ms) => { if (!el || !el.isConnected) return; const m = amp;
-      el.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${-m}px,${m / 3}px) rotate(${-m}deg)` }, { transform: `translate(${m}px,${-m / 3}px) rotate(${m}deg)` },
-        { transform: `translate(${-m / 2}px,0) rotate(${-m / 2}deg)` }, { transform: 'translate(0,0) rotate(0)' }], { duration: ms, easing: 'ease-out' }); };
+    const shake = (el, amp, ms) => { if (!el || !el.isConnected) return; const m = amp, kf = [];       // vibrazione orizzontale che si smorza
+      for (let i = 0; i <= 10; i++) { const d = 1 - i / 10; kf.push({ transform: `translateX(${(i % 2 ? -m : m) * d}px) rotate(${(i % 2 ? -m : m) * d / 6}deg)` }); }
+      kf.push({ transform: 'translateX(0)' }); el.animate(kf, { duration: ms, easing: 'linear' }); };
     const hitYou = () => {
       if (!(S && to === S.you)) return;
       const hit = document.createElement('div'); hit.className = 'fx-hit'; hit.style.setProperty('--c', info.c); document.body.appendChild(hit); gone(hit, 700);
@@ -1559,6 +1564,69 @@
       e.style.fontSize = R(16, 28) + 'px';
       e.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(ang) * dd}px), calc(-50% + ${Math.sin(ang) * dd}px)) scale(1.3) rotate(${R(180, 540)}deg)`, opacity: 1, offset: .6 },
         { transform: `translate(calc(-50% + ${Math.cos(ang) * dd * 1.15}px), calc(-50% + ${Math.sin(ang) * dd * 1.15 + 18}px)) scale(.3) rotate(${R(540, 720)}deg)`, opacity: 0 }], { duration: R(800, 1100), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); gone(e, 1300); } };
+
+    // ---- scene dei personaggi: durano 1,8 s e poi svaniscono ----
+    const actor = (svg, w, x, y) => { const d = put('fx-actor', x, y); d.style.width = d.style.height = w + 'px'; d.style.margin = `${-w / 2}px 0 0 ${-w / 2}px`; d.innerHTML = svg; return d; };
+    const fade = (el, delay, t = 350) => { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: t, delay, fill: 'forwards' }); gone(el, delay + t + 80); };
+    const hold = (el, ms) => { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'forwards' }); fade(el, ms - 350); };
+    const acts = {
+      spazzatura() {            // il secchio si capovolge: bucce, lische e mosche sull'avatar
+        const bin = actor(info.svg, size * 1.2, x1, y1 - size * .9);
+        bin.animate([{ transform: 'translateY(-34px) rotate(0) scale(.6)', opacity: 0 }, { transform: 'translateY(0) rotate(0) scale(1)', opacity: 1, offset: .15 },
+          { transform: 'translateY(0) rotate(-155deg) scale(1.05)', offset: .34 }, { transform: 'translateY(-5px) rotate(-170deg) scale(1)', offset: .85 }, { transform: 'translateY(-14px) rotate(-170deg) scale(.9)', opacity: 0 }], { duration: 1800, easing: 'ease-out', fill: 'forwards' }); gone(bin, 1900);
+        ['🍌', '🐟', '🦴', '🍎', '🥫', '🧦', '🍌', '🦴', '🐟', '🍞'].forEach((e, k) => {
+          const it = put('fx-icon', x1 + R(-size * .15, size * .15), y1 - size * .75, e); it.style.fontSize = R(20, 30) + 'px';
+          const dx = R(-size * .55, size * .55), dy = R(size * .15, size * .75), t = R(1000, 1300), d0 = 340 + k * 80;
+          it.animate([{ transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 0 }, { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% - 14px)) scale(1.1) rotate(${R(-90, 90)}deg)`, opacity: 1, offset: .2 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(${R(-200, 200)}deg)`, opacity: 1, offset: .75 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 12}px)) scale(.9) rotate(${R(-200, 200)}deg)`, opacity: 0 }],
+            { duration: t, delay: d0, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' }); gone(it, t + d0 + 100);
+        });
+        for (let k = 0; k < 5; k++) {                       // nuvolette di cattivo odore
+          const st = put('fx-stink', x1 + R(-size * .4, size * .4), y1 + R(-size * .1, size * .3)); st.style.width = st.style.height = R(size * .4, size * .7) + 'px';
+          st.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { opacity: .75, offset: .3 }, { transform: `translate(calc(-50% + ${R(-18, 18)}px), calc(-50% - ${R(40, 80)}px)) scale(1.5)`, opacity: 0 }], { duration: 1600, delay: 500 + k * 150, fill: 'both' }); gone(st, 2300);
+        }
+        for (let k = 0; k < 4; k++) {                       // mosche che girano attorno all'avatar
+          const fl = put('fx-icon', x1, y1, '🪰'), ph = R(0, 6.28), rx = size * R(.55, .8), ry = size * R(.35, .55), kf = [];
+          for (let i = 0; i <= 36; i++) { const t = i / 36, ang = ph + t * 6.28 * 2.2; kf.push({ transform: `translate(calc(-50% + ${Math.cos(ang) * rx}px), calc(-50% + ${Math.sin(ang * 1.3) * ry - size * .2}px)) rotate(${Math.sin(ang * 3) * 20}deg)`, opacity: t > .85 ? (1 - t) / .15 : 1 }); }
+          fl.animate(kf, { duration: 1800, delay: 450, fill: 'both' }); gone(fl, 2400);
+        }
+        setTimeout(() => shake(b, 5, 260), 330);
+      },
+      pesce() {                 // il pesce schiaffeggia l'avatar dimenandosi e gocciolando
+        const f = actor(info.svg, size * 1.3, x1, y1 - size * .1);
+        const kf = [{ transform: 'translateY(-30px) scale(.5) rotate(0)', opacity: 0 }];
+        for (let i = 1; i <= 18; i++) kf.push({ transform: `translate(${(i % 2 ? -1 : 1) * 6}px, ${-Math.abs(Math.sin(i)) * 8}px) rotate(${(i % 2 ? -1 : 1) * (28 - i)}deg) scale(${1.05 + (i % 3) * .03})`, opacity: i > 15 ? (18 - i) / 3 : 1 });
+        f.animate(kf, { duration: 1800, easing: 'linear', fill: 'both' }); gone(f, 1900);
+        for (let k = 0; k < 30; k++) {
+          const dr = put('fx-drop', x1 + R(-size * .45, size * .45), y1 - R(0, size * .3)), t = R(600, 950), d0 = k * 55, ox = R(-30, 30);
+          dr.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: .95 }, { transform: `translate(calc(-50% + ${ox}px), calc(-50% + ${R(size * .6, size * 1.3)}px)) scale(.6)`, opacity: 0 }], { duration: t, delay: d0, easing: 'cubic-bezier(.4,0,1,1)', fill: 'both' }); gone(dr, t + d0 + 100);
+        }
+        [0, 450, 900].forEach(d => setTimeout(() => shake(b, 4, 200), d));
+      },
+      maialino() {              // atterra e saltella sul posto muovendo il muso, con sbuffi di polvere
+        const p = actor(info.svg, size * 1.25, x1, y1 - size * .1);
+        const kf = [{ transform: 'translateY(-70px) scale(.8,1.1)', opacity: 0, offset: 0 }, { transform: 'translateY(0) scale(1.25,.75)', opacity: 1, offset: .12 }];
+        [[.3, -22], [.5, -16], [.68, -10]].forEach(([t, h], i) => { kf.push({ transform: `translateY(${h}px) scale(.92,1.1) rotate(${i % 2 ? 5 : -5}deg)`, offset: t - .08 }); kf.push({ transform: 'translateY(0) scale(1.15,.85)', offset: t }); });
+        kf.push({ transform: 'translateY(0) scale(1)', offset: .85 }, { transform: 'translateY(0) scale(1)', opacity: 0, offset: 1 });
+        p.animate(kf, { duration: 1800, easing: 'ease-in-out', fill: 'both' }); gone(p, 1900);
+        [.12, .3, .5, .68].forEach(t => setTimeout(() => { for (let k = 0; k < 5; k++) { const d = put('fx-puff', x1 + R(-size * .5, size * .5), y1 + size * .42); d.style.width = d.style.height = R(10, 18) + 'px'; d.style.background = 'radial-gradient(circle at 35% 35%, #fff, #e8d9c4)';
+          d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: .9 }, { transform: `translate(calc(-50% + ${R(-26, 26)}px), calc(-50% - ${R(8, 24)}px)) scale(1.6)`, opacity: 0 }], { duration: 600, fill: 'forwards' }); gone(d, 700); } if (t > .1) Sfx.impact('plop'); }, t * 1800));
+        setTimeout(() => shake(b, 3, 200), 200);
+      },
+      gallina() {               // starnazza su e giù perdendo piume che scendono lente
+        const h = actor(info.svg, size * 1.3, x1, y1 - size * .15);
+        const kf = [{ transform: 'translateY(-60px) scale(.7) rotate(-20deg)', opacity: 0 }, { transform: 'translateY(0) scale(1.1,.9)', opacity: 1, offset: .1 }];
+        for (let i = 1; i <= 14; i++) kf.push({ transform: `translateY(${i % 2 ? -18 : 0}px) rotate(${(i % 2 ? -1 : 1) * 9}deg) scale(${i % 2 ? .95 : 1.05},${i % 2 ? 1.08 : .94})`, offset: .1 + i * .062 });
+        kf.push({ transform: 'translateY(0) scale(1)', opacity: 0, offset: 1 });
+        h.animate(kf, { duration: 1800, easing: 'ease-in-out', fill: 'both' }); gone(h, 1900);
+        for (let k = 0; k < 16; k++) {
+          const fe = put('fx-feather', x1 + R(-size * .6, size * .6), y1 - R(size * .1, size * .7)), t = R(1700, 2600), d0 = 120 + k * 90, sw = R(18, 40), fall = R(size * .9, size * 1.8);
+          fe.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 0 }, { opacity: 1, offset: .12 }, { transform: `translate(calc(-50% + ${sw}px), calc(-50% + ${fall * .5}px)) rotate(${R(60, 160)}deg)`, offset: .5 },
+            { transform: `translate(calc(-50% - ${sw * .6}px), calc(-50% + ${fall}px)) rotate(${R(180, 320)}deg)`, opacity: 0 }], { duration: t, delay: d0, easing: 'ease-in-out', fill: 'both' }); gone(fe, t + d0 + 100);
+        }
+        [0, 300, 600, 900].forEach(d => setTimeout(() => shake(b, 3, 180), d));
+      },
+    };
 
     // 1) si vede chi sta lanciando: anello, nome e traiettoria tratteggiata fino al bersaglio
     const ringAt = (x, y, w) => { const r = put('fx-ring', x, y); r.style.setProperty('--c', info.c); r.style.width = r.style.height = w + 'px'; gone(r, 650); };
@@ -1594,7 +1662,8 @@
           gone(e, t + 400);
         }
       });
-      word(fx.word);
+      word(fx.word, fx.act ? 1.9 : undefined);
+      if (fx.act && acts[fx.act]) acts[fx.act]();
       if (fx.petals) for (let k = 0; k < 16; k++) {        // rosa: i petali si staccano e scendono ondeggiando sul tavolo
         const pt = put('fx-petal', x1 + R(-size * .5, size * .5), y1 - R(0, size * .5)), sw = R(18, 46), fall = R(size * 1.2, size * 2.8), t = R(2000, 3400);
         pt.style.background = fx.petals; pt.style.setProperty('--r', R(0, 90) + 'deg');
@@ -1663,10 +1732,10 @@
     // chi lancia fa un piccolo scatto
     a.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
     // traiettoria ad arco: l'oggetto si ingrandisce a metà volo (come se venisse verso di te) e gira su se stesso
-    const dur = Math.min(950, 520 + dist * .45);
+    const dur = 600;
     const spin = (Math.random() < .5 ? -1 : 1) * R(540, 900), STEPS = 14;
     const path = alpha => Array.from({ length: STEPS + 1 }, (_, k) => {
-      const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = .7 + 1.1 * Math.sin(Math.PI * t) ** 2;
+      const t = k / STEPS, x = (x1 - x0) * t, y = (y1 - y0) * t - 4 * H * t * (1 - t), sc = t < .14 ? .8 + .35 * (t / .14) : 1.15 + .65 * Math.sin(Math.PI * t) ** 2;
       const sq = .22 * Math.sin(t * Math.PI * 6), end = t > .93 ? 1 - (t - .93) * 5 : 1;      // gomma: si schiaccia e si allunga mentre vola
       return { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${sc * (1 + sq) * end}, ${sc * (1 - sq) * (t > .93 ? 1 + (t - .93) * 5 : 1)}) rotate(${spin * t}deg)`, opacity: alpha };
     });

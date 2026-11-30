@@ -1173,3 +1173,22 @@ html.st-stars .seat-cam { left: auto !important; right: 130px !important; } html
 .fx-ring { border-width: 7px !important; box-shadow: 0 0 0 3px #1d120c, inset 0 0 0 3px #1d120c; }
 @media (max-width: 480px) and (orientation: portrait) { .topinfo i.ti, .topinfo i.ti * { display: inline !important; white-space: nowrap; } .topinfo i.ti { margin-right: 6px !important; } #tBlinds { margin-right: 6px; } }
 @media (max-width: 480px) and (orientation: portrait) { .topinfo #tBlinds { display: block !important; width: 100%; margin: 0 !important; line-height: 1.25; } .topinfo i.ti, .topinfo i.ti * { white-space: normal !important; } .topinfo b { width: 100%; } .topinfo { font-size: 10px; } }
+
+/* v1.24 sprite cartoon animati */
+.ta-tail, .ta-wing, .ta-ear, .ta-lid, .ta-curl { transform-box: fill-box; }
+.ta-tail { transform-origin: 0% 50%; animation: ta-tail .16s ease-in-out infinite alternate; }
+@keyframes ta-tail { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+.ta-wing { transform-origin: 80% 20%; animation: ta-wing .12s ease-in-out infinite alternate; }
+@keyframes ta-wing { from { transform: rotate(-35deg) scaleY(1.1); } to { transform: rotate(30deg) scaleY(.8); } }
+.ta-ear.l { transform-origin: 80% 90%; animation: ta-earl .22s ease-in-out infinite alternate; }
+.ta-ear.r { transform-origin: 20% 90%; animation: ta-earr .22s ease-in-out infinite alternate; }
+@keyframes ta-earl { from { transform: rotate(-22deg); } to { transform: rotate(10deg); } }
+@keyframes ta-earr { from { transform: rotate(22deg); } to { transform: rotate(-10deg); } }
+.ta-curl { transform-origin: 0% 50%; animation: ta-curl .25s ease-in-out infinite alternate; }
+@keyframes ta-curl { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.ta-lid { transform-origin: 10% 100%; }
+html.noanim .ta-tail, html.noanim .ta-wing, html.noanim .ta-ear, html.noanim .ta-curl { animation: none; }
+.fx-actor { position: fixed; z-index: 74; pointer-events: none; will-change: transform, opacity; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+.fx-actor svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fx-feather { position: fixed; z-index: 73; pointer-events: none; width: 9px; height: 20px; border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%; background: linear-gradient(90deg, #f1f1e8, #fff 50%, #e2e2d4); box-shadow: 0 0 0 1.5px rgba(42,26,18,.55); }
+.fx-stink { position: fixed; z-index: 72; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, rgba(150,200,70,.75), rgba(90,140,40,.35) 65%, transparent 72%); filter: blur(2px); }
