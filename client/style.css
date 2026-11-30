@@ -1200,3 +1200,18 @@ html.noanim .ta-tail, html.noanim .ta-wing, html.noanim .ta-ear, html.noanim .ta
 .seat:has(.bubble) { z-index: 30; }
 .plate .bubble { white-space: normal; width: max-content; max-width: 104px; line-height: 1.2; }
 html.st-stars .seat.sl .plate .bubble { left: 38%; } html.st-stars .seat.sr .plate .bubble { left: 62%; }
+
+/* v1.24 telefono in orizzontale: pulsanti e info in un angolo in basso a destra, il tavolo usa tutta l'altezza */
+@media (orientation: landscape) and (max-height: 520px) {
+  .me { position: absolute !important; left: auto !important; right: 8px; bottom: 4px; width: min(32vw, 250px); grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: "info" "act" !important; gap: 4px !important; padding: 5px 8px !important; border-radius: 12px; background: rgba(8,10,22,.78) !important; z-index: 9; }
+  .my-info { font-size: 11px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  .my-info b { font-size: 15px; display: inline; margin: 0; }
+  .actions { width: auto !important; gap: 4px !important; }
+  .actions .btn, .btn.pre { font-size: 10.5px !important; min-height: 24px !important; padding: 3px 4px !important; }
+  .raise:not(.badge) { width: auto !important; }
+  .room { padding-top: 40px !important; padding-bottom: 46px; }
+  .table { height: min(100%, 44vw) !important; margin-top: 0 !important; width: min(72vw, 160vh) !important; }
+  .board-wrap { transform: translateY(-16%) !important; }
+  .board .card { width: 36px !important; height: 51px !important; font-size: 19px !important; }
+  .seat .hole.mine .card { width: 30px !important; height: 42px !important; font-size: 14px !important; }
+}
