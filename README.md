@@ -36,6 +36,9 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.24.1
+- Telefono in orizzontale: il tavolo usa tutta l'altezza, i pulsanti stanno in un angolo e le carte comuni non sono più coperte.
+
 ## Novità 1.24.0
 - Lanciabili: tutti gli oggetti ridisegnati in SVG cartoon; nuovi secchio della spazzatura, maialino e gallina; il pesce ora è vivo e si dimena.
 - Arco di volo di 0,6 s e vibrazione orizzontale sull'avatar colpito.
