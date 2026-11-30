@@ -1768,7 +1768,7 @@
       const w = el.offsetWidth, h = el.offsetHeight;
       el.style.left = clamp(x, 0, innerWidth - w) + 'px'; el.style.top = clamp(y, 0, innerHeight - h) + 'px';
     }
-    function home() { if (innerWidth <= 480 && innerHeight > innerWidth) place(54, 6); else place(6, Math.round(innerHeight * .34)); }
+    function home() { if (innerWidth <= 480 && innerHeight > innerWidth) place(54, 6); else if (innerHeight <= 520 && innerWidth > innerHeight) place((innerWidth - el.offsetWidth) / 2, 3); else place(6, Math.round(innerHeight * .34)); }
     function load() {
       let p = null; try { p = JSON.parse(store.get(KEY, 'null')); } catch {}
       if (p && typeof p.x === 'number') place(p.x * innerWidth, p.y * innerHeight); else home();
