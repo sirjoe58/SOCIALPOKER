@@ -1192,3 +1192,11 @@ html.noanim .ta-tail, html.noanim .ta-wing, html.noanim .ta-ear, html.noanim .ta
 .fx-actor svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .fx-feather { position: fixed; z-index: 73; pointer-events: none; width: 9px; height: 20px; border-radius: 50% 50% 50% 50% / 80% 80% 20% 20%; background: linear-gradient(90deg, #f1f1e8, #fff 50%, #e2e2d4); box-shadow: 0 0 0 1.5px rgba(42,26,18,.55); }
 .fx-stink { position: fixed; z-index: 72; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, rgba(150,200,70,.75), rgba(90,140,40,.35) 65%, transparent 72%); filter: blur(2px); }
+
+/* v1.24 i fumetti della chat stanno sulla targhetta del nome e non coprono piu' le carte */
+.plate .bubble { bottom: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); animation: pop2 .2s ease-out; pointer-events: none; z-index: 8; max-width: 150px; }
+@keyframes pop2 { from { transform: translate(-50%, -50%) scale(.6); opacity: 0; } }
+.plate .bubble { z-index: 40; font-size: 11.5px; max-width: 128px; }
+.seat:has(.bubble) { z-index: 30; }
+.plate .bubble { white-space: normal; width: max-content; max-width: 104px; line-height: 1.2; }
+html.st-stars .seat.sl .plate .bubble { left: 38%; } html.st-stars .seat.sr .plate .bubble { left: 62%; }

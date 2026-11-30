@@ -1355,7 +1355,7 @@
     if (!seat) return;
     seat.querySelectorAll('.bubble').forEach(e => e.remove());
     const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text;
-    seat.appendChild(b);
+    (seat.querySelector('.plate') || seat).appendChild(b);     // sulla targhetta del nome: non copre piu' le carte
     setTimeout(() => b.remove(), until - Date.now());
   }
   // dopo l'invio la chat si richiude da sola

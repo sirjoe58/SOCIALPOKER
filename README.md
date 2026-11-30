@@ -36,6 +36,11 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.24.0
+- Lanciabili: tutti gli oggetti ridisegnati in SVG cartoon; nuovi secchio della spazzatura, maialino e gallina; il pesce ora è vivo e si dimena.
+- Arco di volo di 0,6 s e vibrazione orizzontale sull'avatar colpito.
+- Chat: i fumetti con le faccine non coprono più le carte (telefono e browser).
+
 ## Novità 1.23.0
 - Nuova grafica «Stars» (scura) come stile di base; dal menu si torna al Classico.
 - Anello del tempo più spesso, rosso e viola lampeggiante; sirena a 5 secondi dalla scadenza.
