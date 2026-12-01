@@ -36,6 +36,9 @@ Nella cartella `docs/` (e nella pagina **Releases → Ultima versione**) ci sono
 - `Guida-Invitare-Amici.pdf`: per mandare le app, creare il tavolo e gestire la serata;
 - `Funzioni-SOCIALPOKER.pdf`: l'elenco completo di tutte le funzioni dell'app.
 
+## Novità 1.24.4
+- Telefono in verticale: gli avatar dei giocatori ai lati non coprono più le carte comuni (il posto si sposta sopra o sotto le carte).
+
 ## Novità 1.24.3
 - Con 9 giocatori su telefono le puntate non coprono più le carte comuni e il piatto.
 

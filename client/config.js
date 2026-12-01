@@ -4,4 +4,4 @@
 window.DEFAULT_SERVER = 'https://socialpoker.onrender.com';
 
 // numero di versione mostrato nella schermata iniziale (uguale a desktop/package.json)
-window.APP_VERSION = '1.24.3';
+window.APP_VERSION = '1.24.4';

@@ -799,7 +799,17 @@
   // posizione dei posti sull'ovale (in pixel, relativa al tavolo)
   function geometry() {
     const t = $('table'), W = t.clientWidth, H = t.clientHeight;
-    return { W, H, cx: W / 2, cy: H / 2, rx: W / 2, ry: H / 2 };
+    const g = { W, H, cx: W / 2, cy: H / 2, rx: W / 2, ry: H / 2 };
+    // telefono: area occupata dalle 5 carte comuni (sempre, anche prima del flop), per non farci finire sopra gli avatar degli altri
+    if (W < 520 && document.documentElement.classList.contains('st-stars')) {
+      const sw = document.querySelector('.seats'), b = document.querySelector('.board');
+      if (sw && b) {
+        const wr = sw.getBoundingClientRect(), br = b.getBoundingClientRect(), c = b.querySelector('.card');
+        const bw = (c ? c.offsetWidth : 42) * 5 + 16, mx = br.left + br.width / 2 - wr.left;
+        if (br.height > 0) g.board = { x0: mx - bw / 2, x1: mx + bw / 2, y0: br.top - wr.top, y1: br.bottom - wr.top };
+      }
+    }
+    return g;
   }
   // i posti si distribuiscono sull'ovale in base a quanti giocatori sono seduti: il tavolo "si allarga" quando entra qualcuno
   function seatXY(i, g, k = 1) {
@@ -809,7 +819,18 @@
     const rel = ((pos - mine) % n + n) % n;
     const a = Math.PI / 2 + rel * 2 * Math.PI / n;
     const e = 2 / 2.25, c = Math.cos(a), s = Math.sin(a);           // superellisse: tavolo a "pista", più ampio sopra e sotto
-    return { x: g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e, y: g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e };
+    const px = g.cx + g.rx * k * Math.sign(c) * Math.abs(c) ** e;
+    let py = g.cy + g.ry * k * Math.sign(s) * Math.abs(s) ** e;
+    // l'avatar (stile Stars, di lato alla targhetta) non deve coprire le carte comuni: se ci finisce sopra, il posto scende (o sale) fino a liberarle
+    const b = g.board;
+    if (b) {
+      const ax = px + (px > g.cx + 8 ? -59 : 59), R = 31;
+      if (ax + R > b.x0 && ax - R < b.x1 && py + R > b.y0 && py - R < b.y1) {
+        py = py >= (b.y0 + b.y1) / 2 ? b.y1 + R + 3 : b.y0 - R - 3;
+        py = Math.max(g.cy - g.ry, Math.min(g.cy + g.ry, py));
+      }
+    }
+    return { x: px, y: py };
   }
   // posizione della puntata: tra il giocatore e il piatto, di lato se le carte sono rivolte al centro (mai sulle carte)
   function betXY(i, g, compact) {
