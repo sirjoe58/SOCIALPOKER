@@ -823,6 +823,14 @@
     const hit = () => rects.some(r => bp.x + bw / 2 > r.x0 && bp.x - bw / 2 < r.x1 && bp.y + bh / 2 > r.y0 && bp.y - bh / 2 < r.y1);
     const cx = g.cx - bp.x, cy = g.cy - bp.y, cl = Math.hypot(cx, cy) || 1;
     for (let k = 0; k < 24 && hit(); k++) { bp.x += cx / cl * 8; bp.y += cy / cl * 8; }
+    // ...e non deve coprire le carte comuni ne' il piatto: se le tocca, torna indietro verso il suo giocatore
+    const sw = document.querySelector('.seats'), wr = sw && sw.getBoundingClientRect();
+    if (wr) {
+      const mid = [document.querySelector('.board'), document.querySelector('.pot')].map(el => el && el.getBoundingClientRect()).filter(r => r && r.width > 0)
+        .map(r => ({ x0: r.left - wr.left - 4, x1: r.right - wr.left + 4, y0: r.top - wr.top - 4, y1: r.bottom - wr.top + 4 }));
+      const hitMid = () => mid.some(r => bp.x + bw / 2 > r.x0 && bp.x - bw / 2 < r.x1 && bp.y + bh / 2 > r.y0 && bp.y - bh / 2 < r.y1);
+      for (let k = 0; k < 40 && hitMid(); k++) { if (Math.hypot(bp.x - pos.x, bp.y - pos.y) < 36) break; bp.x -= dx * 5; bp.y -= dy * 5; }
+    }
     return bp;
   }
   let resultShown = 0, champShown = false, prevSeatCards = '';
